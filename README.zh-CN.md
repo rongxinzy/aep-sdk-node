@@ -12,20 +12,18 @@ SDK 包含连接器目录、角色策略、有效连接器及偏好的类型化�
 
 产品构建必须安装固定发布版本，不能依赖浮动 Git 分支或本地 workspace 路径。
 
-推荐从 [GitHub Releases](https://github.com/rongxinzy/aep-sdk-node/releases) 下载对应版本的压缩包及 `.sha256` 校验文件，校验通过后安装：
+```sh
+npm install --save-exact @aep/sdk-node@0.4.0
+```
+
+如需离线安装或先做摘要校验，可从 [GitHub Releases](https://github.com/rongxinzy/aep-sdk-node/releases) 下载对应版本的压缩包及 `.sha256` 文件：
 
 ```sh
 sha256sum -c aep-sdk-node-0.4.0.tgz.sha256
 npm install --save-exact ./aep-sdk-node-0.4.0.tgz
 ```
 
-或直接通过带版本号的 GitHub Release 产物链接安装：
-
-```sh
-npm install --save-exact https://github.com/rongxinzy/aep-sdk-node/releases/download/v0.4.0/aep-sdk-node-0.4.0.tgz
-```
-
-> 当前源码准备 **0.4.0**，版本修改不等于已发布。请仅在对应的 `v0.4.0` 标签及 GitHub Release 发布完成后使用上述安装链接。
+> 当前源码准备 **0.4.0**，版本修改不等于已发布。请仅在对应的 `v0.4.0` 标签完成 npm 与 GitHub Release 发布后使用上述版本。
 
 ## 本地开发与校验
 

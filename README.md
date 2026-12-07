@@ -12,20 +12,18 @@ The SDK includes typed connector catalog, role-policy, effective-connector, and 
 
 Install a fixed release version. Do not depend on a moving Git branch or a local workspace path in a product build.
 
-Download a versioned release tarball and its `.sha256` checksum from [GitHub Releases](https://github.com/rongxinzy/aep-sdk-node/releases), verify the checksum, and install the verified archive:
+```sh
+npm install --save-exact @aep/sdk-node@0.4.0
+```
+
+For offline or checksum-verified installations, download the release tarball and `.sha256` file from [GitHub Releases](https://github.com/rongxinzy/aep-sdk-node/releases):
 
 ```sh
 sha256sum -c aep-sdk-node-0.4.0.tgz.sha256
 npm install --save-exact ./aep-sdk-node-0.4.0.tgz
 ```
 
-Or install directly from a tagged GitHub Release asset:
-
-```sh
-npm install --save-exact https://github.com/rongxinzy/aep-sdk-node/releases/download/v0.4.0/aep-sdk-node-0.4.0.tgz
-```
-
-> This source prepares **0.4.0**; a version change is not a published release. Use the release URL only after the corresponding `v0.4.0` tag and GitHub Release have been published.
+> This source prepares **0.4.0**; a version change is not a published release. Use the version only after the corresponding `v0.4.0` tag has been published to npm and GitHub Releases.
 
 ## Development
 

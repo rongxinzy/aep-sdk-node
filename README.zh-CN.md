@@ -2,7 +2,7 @@
 
 [English](README.md)
 
-`@aep/sdk-node` 是 Agent Enterprise Protocol (AEP) v1 的 Node.js 通信与会话 SDK，支持 Node.js 24，并同时发布 ESM、CommonJS 和 TypeScript 类型声明。
+`@rongxinzy/aep-sdk-node` 是 Agent Enterprise Protocol (AEP) v1 的 Node.js 通信与会话 SDK，支持 Node.js 24，并同时发布 ESM、CommonJS 和 TypeScript 类型声明。
 
 SDK 负责协议请求头、RFC 9457 错误、有界重试、Token 刷新轮换及 AEP API 调用。Agent inbox/outbox 持久化、Skill 安装、模型推理和产品 UI 仍由产品客户端负责。
 
@@ -13,14 +13,14 @@ SDK 包含连接器目录、角色策略、有效连接器及偏好的类型化�
 产品构建必须安装固定发布版本，不能依赖浮动 Git 分支或本地 workspace 路径。
 
 ```sh
-npm install --save-exact @aep/sdk-node@0.4.0
+npm install --save-exact @rongxinzy/aep-sdk-node@0.4.0
 ```
 
 如需离线安装或先做摘要校验，可从 [GitHub Releases](https://github.com/rongxinzy/aep-sdk-node/releases) 下载对应版本的压缩包及 `.sha256` 文件：
 
 ```sh
-sha256sum -c aep-sdk-node-0.4.0.tgz.sha256
-npm install --save-exact ./aep-sdk-node-0.4.0.tgz
+sha256sum -c rongxinzy-aep-sdk-node-0.4.0.tgz.sha256
+npm install --save-exact ./rongxinzy-aep-sdk-node-0.4.0.tgz
 ```
 
 > 当前源码准备 **0.4.0**，版本修改不等于已发布。请仅在对应的 `v0.4.0` 标签完成 npm 与 GitHub Release 发布后使用上述版本。
@@ -39,7 +39,7 @@ npm run package:check
 桌面客户端应在可信主进程中创建 `AepClient`，并向 `ProtectedRefreshTokenStore` 注入操作系统保护存储适配器。access token 和 model token 只保留在内存中，只有 refresh token 可以通过该适配器持久化。
 
 ```ts
-import {AepClient, ProtectedRefreshTokenStore} from '@aep/sdk-node';
+import {AepClient, ProtectedRefreshTokenStore} from '@rongxinzy/aep-sdk-node';
 
 const tokenStore = new ProtectedRefreshTokenStore(protectedStorage);
 const client = new AepClient({

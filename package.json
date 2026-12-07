@@ -1,5 +1,5 @@
 {
-  "name": "@aep/sdk-node",
+  "name": "@rongxinzy/aep-sdk-node",
   "version": "0.4.0",
   "description": "Node.js SDK for Agent Enterprise Protocol",
   "license": "Apache-2.0",

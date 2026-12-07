@@ -71,7 +71,7 @@ export class FetchTransport implements AepTransport {
         return {status: response.status, headers: response.headers, data: parsed};
       } catch (error) {
         if (!retryAllowed || attempt >= this.#maxRetries || controller.signal.aborted) throw error;
-        await delay(50 * 2 ** attempt);
+        await delay(jitteredBackoff(attempt));
         attempt += 1;
       } finally {
         clearTimeout(timeout);
@@ -84,10 +84,24 @@ function ensureTrailingSlash(value: string): string {
   return value.endsWith('/') ? value : `${value}/`;
 }
 
+function jitteredBackoff(attempt: number): number {
+  const base = 50 * 2 ** attempt;
+  return Math.round(base * (0.5 + Math.random() * 0.5));
+}
+
 function retryDelay(response: Response, attempt: number): number {
-  const retryAfter = Number(response.headers.get('Retry-After'));
-  if (Number.isFinite(retryAfter) && retryAfter >= 0) return Math.min(retryAfter * 1000, 2_000);
-  return 50 * 2 ** attempt;
+  const raw = response.headers.get('Retry-After')?.trim();
+  if (raw) {
+    const seconds = Number(raw);
+    if (Number.isFinite(seconds) && seconds >= 0) {
+      return Math.min(seconds * 1000, 2_000);
+    }
+    const timestamp = Date.parse(raw);
+    if (Number.isFinite(timestamp)) {
+      return Math.min(Math.max(timestamp - Date.now(), 0), 2_000);
+    }
+  }
+  return jitteredBackoff(attempt);
 }
 
 async function parseResponse<T>(response: Response, responseType?: AepRequest['responseType']): Promise<T> {
@@ -98,7 +112,14 @@ async function parseResponse<T>(response: Response, responseType?: AepRequest['r
     const text = await response.text();
     if (!text) return undefined as T;
     const contentType = response.headers.get('Content-Type') ?? '';
-    return (contentType.includes('json') ? JSON.parse(text) : text) as T;
+    if (contentType.includes('json')) {
+      try {
+        return JSON.parse(text) as T;
+      } catch {
+        return text as T;
+      }
+    }
+    return text as T;
   }
   if (responseType === 'empty') return undefined as T;
   if (responseType === 'bytes') return new Uint8Array(await response.arrayBuffer()) as T;

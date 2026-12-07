@@ -25,7 +25,7 @@ try {
 
   assert(first.filename === second.filename, 'repeated npm pack runs produced different filenames');
   assert(firstHash === secondHash, 'repeated npm pack runs produced different archives');
-  assert(first.name === '@rongxinzy/aep-sdk-node', 'unexpected SDK package name');
+  assert(first.name === '@rxzy/aep-sdk-node', 'unexpected SDK package name');
   assert(first.version === sdkPackage.version, 'SDK archive version does not match package.json');
 
   const packagedFiles = new Set(first.files.map(file => file.path));
@@ -82,19 +82,19 @@ async function verifyInstalledPackage(archive, consumerDirectory) {
 
   await writeFile(
     path.join(consumerDirectory, 'esm.mjs'),
-    "import {AEP_PROTOCOL_VERSION, AepClient, ProtectedRefreshTokenStore} from '@rongxinzy/aep-sdk-node';\n" +
+    "import {AEP_PROTOCOL_VERSION, AepClient, ProtectedRefreshTokenStore} from '@rxzy/aep-sdk-node';\n" +
       "if (AEP_PROTOCOL_VERSION !== '1.0' || !AepClient || !ProtectedRefreshTokenStore) process.exit(1);\n",
     'utf8',
   );
   await writeFile(
     path.join(consumerDirectory, 'commonjs.cjs'),
-    "const {AEP_PROTOCOL_VERSION, AepClient, ProtectedRefreshTokenStore} = require('@rongxinzy/aep-sdk-node');\n" +
+    "const {AEP_PROTOCOL_VERSION, AepClient, ProtectedRefreshTokenStore} = require('@rxzy/aep-sdk-node');\n" +
       "if (AEP_PROTOCOL_VERSION !== '1.0' || !AepClient || !ProtectedRefreshTokenStore) process.exit(1);\n",
     'utf8',
   );
   await writeFile(
     path.join(consumerDirectory, 'types.ts'),
-    "import {AepClient, ProtectedRefreshTokenStore, type AepProtectedStorage, type AepSessionState} from '@rongxinzy/aep-sdk-node';\n" +
+    "import {AepClient, ProtectedRefreshTokenStore, type AepProtectedStorage, type AepSessionState} from '@rxzy/aep-sdk-node';\n" +
       'declare const storage: AepProtectedStorage;\n' +
       'const store = new ProtectedRefreshTokenStore(storage);\n' +
       "const client = new AepClient({baseUrl: 'https://aep.example', tokenStore: store});\n" +

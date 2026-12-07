@@ -2,7 +2,7 @@
 
 [简体中文](README.zh-CN.md)
 
-`@rongxinzy/aep-sdk-node` is the Node.js communication and session SDK for Agent Enterprise Protocol (AEP) v1. It supports Node.js 24 and publishes ESM, CommonJS, and TypeScript declarations.
+`@rxzy/aep-sdk-node` is the Node.js communication and session SDK for Agent Enterprise Protocol (AEP) v1. It supports Node.js 24 and publishes ESM, CommonJS, and TypeScript declarations.
 
 The SDK owns protocol headers, RFC 9457 errors, bounded retries, token refresh rotation, and AEP API calls. Agent inbox/outbox persistence, Skill installation, model inference, and application UI remain the responsibility of the product client.
 
@@ -13,14 +13,14 @@ The SDK includes typed connector catalog, role-policy, effective-connector, and 
 Install a fixed release version. Do not depend on a moving Git branch or a local workspace path in a product build.
 
 ```sh
-npm install --save-exact @rongxinzy/aep-sdk-node@0.4.0
+npm install --save-exact @rxzy/aep-sdk-node@0.4.0
 ```
 
 For offline or checksum-verified installations, download the release tarball and `.sha256` file from [GitHub Releases](https://github.com/rongxinzy/aep-sdk-node/releases):
 
 ```sh
-sha256sum -c rongxinzy-aep-sdk-node-0.4.0.tgz.sha256
-npm install --save-exact ./rongxinzy-aep-sdk-node-0.4.0.tgz
+sha256sum -c rxzy-aep-sdk-node-0.4.0.tgz.sha256
+npm install --save-exact ./rxzy-aep-sdk-node-0.4.0.tgz
 ```
 
 > This source prepares **0.4.0**; a version change is not a published release. Use the version only after the corresponding `v0.4.0` tag has been published to npm and GitHub Releases.
@@ -39,7 +39,7 @@ npm run package:check
 Desktop clients should construct `AepClient` in the trusted main process and inject `ProtectedRefreshTokenStore` with an operating-system protected storage adapter. Access and model tokens remain in memory; only the refresh token may be persisted through that adapter.
 
 ```ts
-import {AepClient, ProtectedRefreshTokenStore} from '@rongxinzy/aep-sdk-node';
+import {AepClient, ProtectedRefreshTokenStore} from '@rxzy/aep-sdk-node';
 
 const tokenStore = new ProtectedRefreshTokenStore(protectedStorage);
 const client = new AepClient({

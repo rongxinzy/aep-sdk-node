@@ -7,6 +7,7 @@ export type SkillAssignmentList = components['schemas']['AssignmentList'];
 export type SkillAssignmentWrite = components['schemas']['SkillAssignmentWrite'];
 
 /** Values are native source results. The SDK never aggregates usage or costs. */
+export type GatewayNativeLimitPluginsStatus = components['schemas']['GatewayNativeLimitPluginsStatus'];
 export type GatewayCapabilities = components['schemas']['GatewayCapabilities'];
 export type GatewayNativeResult = components['schemas']['GatewayNativeResult'];
 export type GatewayMetricResult = components['schemas']['GatewayMetricResult'];

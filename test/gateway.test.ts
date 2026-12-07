@@ -10,6 +10,7 @@ import {
   type DataPlaneDesiredState,
   type DataPlaneStatus,
   type GatewayCapabilities,
+  type GatewayNativeLimitPluginsStatus,
 } from '../src/index.js';
 
 describe('native gateway SDK contracts', () => {
@@ -107,19 +108,20 @@ describe('native gateway SDK contracts', () => {
   });
 
   test('preserves nativeLimitPlugins capability and data-plane fallback route fields verbatim', async () => {
+    const nativeLimitPlugins: GatewayNativeLimitPluginsStatus = {
+      nativeGatewayEnabled: true,
+      mode: 'custom_override',
+      requestDigest: 'a'.repeat(64),
+      tokenDigest: 'b'.repeat(64),
+      dataPlaneObserved: true,
+      runtimeVerified: false,
+    };
     const capabilities: GatewayCapabilities = {
       sources: {prometheus: true, loki: true, quota: true, testAccess: true},
       dimensions: ['model', 'user', 'team', 'role'],
       metrics: ['calls', 'failures'],
       unsupported: ['cost'],
-      nativeLimitPlugins: {
-        nativeGatewayEnabled: true,
-        mode: 'custom_override',
-        requestDigest: 'a'.repeat(64),
-        tokenDigest: 'b'.repeat(64),
-        dataPlaneObserved: true,
-        runtimeVerified: false,
-      },
+      nativeLimitPlugins,
     };
     const desired: DataPlaneDesiredState = {
       deploymentId: 'dep-1',
@@ -137,6 +139,8 @@ describe('native gateway SDK contracts', () => {
           providerType: 'openai',
           credentialRef: {name: 'aep-credential-cred-1', key: 'api-key', namespace: null},
           fallbackCredentialRefs: [{name: 'aep-credential-cred-2', key: 'api-key', namespace: null}],
+          clientCredentialRef: {name: 'aep-credential-client-1', key: 'api-key', namespace: null},
+          capabilities: ['text'],
           insecureSkipTlsVerify: false,
         },
       ],

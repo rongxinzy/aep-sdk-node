@@ -1987,7 +1987,7 @@ export interface components {
             currentPassword: string;
             newPassword: string;
         };
-        GatewayNativeLimitPluginsCapability: {
+        GatewayNativeLimitPluginsStatus: {
             nativeGatewayEnabled: boolean;
             /** @enum {string} */
             mode: "official_default" | "partial_override" | "custom_override" | "unobserved";
@@ -2006,8 +2006,8 @@ export interface components {
             dimensions: ("model" | "route" | "user" | "team" | "role")[];
             metrics: string[];
             unsupported: string[];
-            /** @description Native rate-limit WasmPlugin configuration and observation status in operator mode. Absent outside operator mode or on older servers. runtimeVerified stays strictly false because config/ECDS observation does not prove live Redis-outage enforcement. */
-            nativeLimitPlugins?: components["schemas"]["GatewayNativeLimitPluginsCapability"];
+            /** @description Observed native request/token limit WasmPlugin digest posture reported by the gateway operator. Present in operator mode when DeploymentConfig is observed for this deployment. runtimeVerified remains false because ECDS digest verification does not prove live Redis/Wasm fail-closed execution. */
+            nativeLimitPlugins?: components["schemas"]["GatewayNativeLimitPluginsStatus"];
         };
         GatewayNativeResult: {
             /** @enum {string} */
@@ -2118,8 +2118,10 @@ export interface components {
              */
             providerType?: "openai" | "deepseek";
             credentialRef?: components["schemas"]["DataPlaneSecretReference"];
-            /** @description Ordered backup upstream credential references for multi-API-key rotation on openai-compatible routes (omitted when empty). */
+            /** @description Ordered backup provider credential Secret references pooled alongside credentialRef in ai-proxy apiTokens (openai-compatible routes only). */
             fallbackCredentialRefs?: components["schemas"]["DataPlaneSecretReference"][];
+            clientCredentialRef?: components["schemas"]["DataPlaneSecretReference"];
+            capabilities?: string[];
             /** @description Disables upstream TLS certificate and SAN verification when explicitly opted out by an administrator. Defaults to false. */
             insecureSkipTlsVerify?: boolean;
         };

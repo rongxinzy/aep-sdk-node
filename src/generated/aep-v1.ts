@@ -1996,6 +1996,89 @@ export interface components {
             dataPlaneObserved: boolean;
             runtimeVerified: boolean;
         };
+        GatewayAISecurityPluginsStatus: {
+            dataMaskingEnabled: boolean;
+            securityGuardEnabled: boolean;
+            /** @enum {string} */
+            dataMaskingMode: "official_default" | "custom_override" | "unobserved";
+            dataMaskingDigest: string | null;
+            /** @enum {string} */
+            securityGuardMode: "official_default" | "custom_override" | "unobserved";
+            securityGuardDigest: string | null;
+            runtimeVerified: boolean;
+        };
+        /** @enum {string} */
+        GatewayDataMaskingBuiltinRule: "phone" | "email" | "id_card" | "bank_card" | "api_key";
+        GatewayDataMaskingCustomRule: {
+            regex: string;
+            /** @enum {string} */
+            type: "replace" | "hash";
+            value?: string;
+            restore?: boolean;
+        };
+        GatewayDataMaskingConfig: {
+            enabled: boolean;
+            /** @enum {string} */
+            failStrategy?: "FAIL_OPEN" | "FAIL_CLOSE";
+            systemDeny?: boolean;
+            denyCode?: number;
+            denyMessage?: string;
+            denyWords?: string[];
+            builtinRules?: components["schemas"]["GatewayDataMaskingBuiltinRule"][];
+            customRules?: components["schemas"]["GatewayDataMaskingCustomRule"][];
+        };
+        GatewaySecurityGuardConfig: {
+            enabled: boolean;
+            /** @enum {string} */
+            failStrategy?: "FAIL_OPEN" | "FAIL_CLOSE";
+            serviceName?: string;
+            servicePort?: number;
+            serviceHost?: string;
+            /** @enum {string} */
+            action?: "MultiModalGuard" | "TextModerationPlus";
+            accessKeyCredentialId?: string | null;
+            secretKeyCredentialId?: string | null;
+            checkRequest?: boolean;
+            checkResponse?: boolean;
+            requestCheckService?: string;
+            responseCheckService?: string;
+            /** @enum {string} */
+            contentModerationLevelBar?: "max" | "high" | "medium" | "low";
+            /** @enum {string} */
+            promptAttackLevelBar?: "max" | "high" | "medium" | "low";
+            /** @enum {string} */
+            sensitiveDataLevelBar?: "S4" | "S3" | "S2" | "S1";
+            /** @enum {string} */
+            riskAction?: "block" | "mask";
+            denyCode?: number;
+            denyMessage?: string;
+            timeoutMs?: number;
+        };
+        GatewaySecurityPolicy: {
+            version: number;
+            dataMasking: components["schemas"]["GatewayDataMaskingConfig"];
+            securityGuard: components["schemas"]["GatewaySecurityGuardConfig"];
+            /** Format: date-time */
+            updatedAt: string | null;
+        };
+        GatewaySecurityPolicyWrite: {
+            expectedVersion: number;
+            dataMasking: components["schemas"]["GatewayDataMaskingConfig"];
+            securityGuard: components["schemas"]["GatewaySecurityGuardConfig"];
+        };
+        GatewaySecurityPublication: {
+            revision: string;
+            /** Format: date-time */
+            publishedAt: string;
+            dataMasking: components["schemas"]["GatewayDataMaskingConfig"];
+            securityGuard: components["schemas"]["GatewaySecurityGuardConfig"];
+        };
+        GatewaySecurityStatus: {
+            /** @enum {string} */
+            state: "unpublished" | "pending" | "applied" | "error";
+            revision: string | null;
+            runtimeVerified: boolean;
+        };
         GatewayCapabilities: {
             sources: {
                 prometheus: boolean;
@@ -2008,6 +2091,8 @@ export interface components {
             unsupported: string[];
             /** @description Observed native request/token limit WasmPlugin digest posture reported by the gateway operator. Present in operator mode when DeploymentConfig is observed for this deployment. runtimeVerified remains false because ECDS digest verification does not prove live Redis/Wasm fail-closed execution. */
             nativeLimitPlugins?: components["schemas"]["GatewayNativeLimitPluginsStatus"];
+            /** @description Observed AI security WasmPlugin digest posture (ai-data-masking / ai-security-guard) reported by the gateway operator. runtimeVerified remains strictly false. */
+            aiSecurityPlugins?: components["schemas"]["GatewayAISecurityPluginsStatus"];
         };
         GatewayNativeResult: {
             /** @enum {string} */
@@ -2106,6 +2191,10 @@ export interface components {
             endpoint: string;
             /** @description Ordered backup upstream endpoints for Envoy priority failover (omitted when empty). */
             fallbackEndpoints?: string[];
+            /** @description Ordered backup catalog model IDs for cross-model fallback on openai-compatible routes (omitted when empty). */
+            fallbackModels?: string[];
+            /** @description HTTP status codes triggering cross-model fallback (omitted when empty). */
+            fallbackStatusCodes?: number[];
             upstreamModel: string;
             /**
              * @description Wire protocol the gateway serves for this route. openai-compatible routes render through the ai-proxy WasmPlugin; anthropic and openai-realtime routes render as self-contained EnvoyFilter passthroughs with a per-model path prefix. An openai-realtime route must have upstreamModel equal to modelId and must leave providerType empty.
@@ -2209,7 +2298,7 @@ export interface components {
             /** @description Models present in both sets whose route fields differ from the catalog-derived route. */
             mismatched: {
                 modelId: string;
-                fields: ("enabled" | "endpoint" | "upstreamModel" | "protocol" | "providerType" | "credentialRef" | "capabilities" | "clientCredentialRef" | "insecureSkipTlsVerify" | "fallbackEndpoints" | "fallbackCredentialRefs")[];
+                fields: ("enabled" | "endpoint" | "upstreamModel" | "protocol" | "providerType" | "credentialRef" | "capabilities" | "clientCredentialRef" | "insecureSkipTlsVerify" | "fallbackEndpoints" | "fallbackCredentialRefs" | "fallbackModels" | "fallbackStatusCodes")[];
             }[];
         };
         JsonWebKeySet: {
@@ -3604,6 +3693,12 @@ export interface components {
             fallbackCredentialIds?: string[];
             /** @description Ordered backup upstream endpoints for Envoy priority failover (max 16). Returned as [] when unset. */
             fallbackEndpoints?: string[];
+            /** @description Ordered backup catalog model IDs for cross-model fallback on openai-compatible routes (max 8). Returned as [] when unset. */
+            fallbackModels?: string[];
+            /** @description HTTP status codes triggering cross-model fallback (subset of 429, 500, 502, 503, 504). Returned as [] when unset. */
+            fallbackStatusCodes?: number[];
+            /** @description Optional read-only FinOps unit pricing configuration for this model; null when unset. Managed via GET/PUT /aep/v1/admin/models/{modelId}/pricing. */
+            readonly pricing?: components["schemas"]["ModelPriceConfiguration"] | null;
             /** @description Disables upstream TLS certificate and SAN verification when explicitly opted out by an administrator. Defaults to false. */
             insecureSkipTlsVerify?: boolean;
             /** @description Credential a caller must present to reach this model's gateway routes. The catalog stores the reference only; the key itself is projected to a Secret and inlined into the gateway's key-auth rule at render time, so it never enters the desired state or this response. Null means the model is reachable without a caller key. */
@@ -3642,6 +3737,10 @@ export interface components {
             endpoint?: string;
             /** @description Ordered backup upstream endpoints for Envoy priority failover (max 16). Each must be an absolute http(s) URL matching the primary endpoint scheme, with valid host/port, no userinfo/query/fragment, and no duplicate host:port across primary and fallbacks. */
             fallbackEndpoints?: string[];
+            /** @description Ordered backup catalog model IDs for cross-model fallback (max 8, openai-compatible only, no self-reference, duplicates, or cycles). */
+            fallbackModels?: string[];
+            /** @description HTTP status codes triggering cross-model fallback (allowed: 429, 500, 502, 503, 504; requires non-empty fallbackModels). */
+            fallbackStatusCodes?: number[];
             /** @description Upstream model identifier. On openai-realtime and rerank creation, a nonempty value supplies the exact catalog model id, preserving dots and case. If omitted, the displayName slug is used. Realtime forwards the model in an unrewritten query and rerank in an unrewritten request body, so in both cases the stored upstream equals the catalog id. */
             upstreamModel?: string;
             localModelRef?: string;
@@ -3669,6 +3768,10 @@ export interface components {
             endpoint?: string;
             /** @description Ordered backup upstream endpoints for Envoy priority failover (max 16). Pass [] to clear. */
             fallbackEndpoints?: string[];
+            /** @description Ordered backup catalog model IDs for cross-model fallback (max 8, openai-compatible only). Pass [] to clear. */
+            fallbackModels?: string[];
+            /** @description HTTP status codes triggering cross-model fallback (429, 500, 502, 503, 504). Pass [] to clear. */
+            fallbackStatusCodes?: number[];
             /** @description Upstream model identifier. An openai-realtime or rerank model cannot be patched to a value other than its id: neither wire forwards a rewritten model string, so a divergent value would leave the model reachable only by its catalog id and green on a direct upstream probe. */
             upstreamModel?: string;
             localModelRef?: string;
@@ -3757,14 +3860,14 @@ export interface components {
             modelScopes: string[];
         };
         /** @enum {string} */
-        GatewayMetricDefinitionId: "ai_input_tokens" | "ai_output_tokens" | "ai_usage_completed_calls" | "ai_detected_failures" | "ai_usage_mean_first_token_duration" | "ai_usage_mean_service_duration" | "gateway_log_input_tokens" | "gateway_log_output_tokens" | "gateway_access_requests" | "gateway_http_errors" | "gateway_log_mean_first_token_duration" | "gateway_log_mean_service_duration" | "envoy_downstream_qps" | "envoy_upstream_qps" | "envoy_downstream_non_5xx_ratio" | "envoy_upstream_non_5xx_ratio" | "authorizer_http_requests";
+        GatewayMetricDefinitionId: "ai_input_tokens" | "ai_output_tokens" | "ai_usage_completed_calls" | "ai_detected_failures" | "ai_usage_mean_first_token_duration" | "ai_usage_mean_service_duration" | "gateway_log_input_tokens" | "gateway_log_output_tokens" | "gateway_access_requests" | "gateway_http_errors" | "gateway_log_mean_first_token_duration" | "gateway_log_mean_service_duration" | "gateway_log_p95_first_token_duration" | "gateway_log_p99_first_token_duration" | "gateway_log_p95_service_duration" | "gateway_log_p99_service_duration" | "gateway_log_mean_tpot" | "estimated_model_cost" | "envoy_downstream_qps" | "envoy_upstream_qps" | "envoy_downstream_non_5xx_ratio" | "envoy_upstream_non_5xx_ratio" | "authorizer_http_requests";
         /** @description Query metadata, not calculated telemetry. Counters are per-lookback-window values, not totals for the complete selected period. AEP does not aggregate returned points. */
         GatewayMetricDefinition: {
             id: components["schemas"]["GatewayMetricDefinitionId"];
             /** @enum {string} */
-            unit: "tokens" | "requests" | "milliseconds" | "requests_per_second" | "ratio";
+            unit: "tokens" | "requests" | "milliseconds" | "milliseconds_per_token" | "currency" | "requests_per_second" | "ratio";
             /** @enum {string} */
-            aggregation: "counter_increase" | "log_count" | "log_sum" | "counter_rate_mean" | "log_mean" | "instantaneous_rate" | "non_5xx_ratio";
+            aggregation: "counter_increase" | "log_count" | "log_sum" | "counter_rate_mean" | "log_mean" | "log_quantile_p95" | "log_quantile_p99" | "log_tpot_mean" | "estimated_cost" | "instantaneous_rate" | "non_5xx_ratio";
             /** @description Native query lookback; 120 for rate queries, otherwise the requested step (default 60). Distinct from the output sampling interval. */
             windowSeconds: number;
             /** @enum {string} */

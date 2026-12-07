@@ -15,6 +15,10 @@ import type {
   GatewayLimitPage,
   GatewayLimitPublication,
   GatewayLimitStatus,
+  GatewaySecurityPolicy,
+  GatewaySecurityPolicyWrite,
+  GatewaySecurityPublication,
+  GatewaySecurityStatus,
   GatewayQuota,
   GatewayTestAccess,
   GatewayModelToken,
@@ -93,6 +97,27 @@ export class AepClient extends AepConnectorClient {
 
   getGatewayLimitsStatus(): Promise<GatewayLimitStatus> {
     return this.send({method: HttpMethod.Get, path: '/aep/v1/admin/model-gateway/limits/status'});
+  }
+
+  getGatewaySecurityPolicy(): Promise<GatewaySecurityPolicy> {
+    return this.send({method: HttpMethod.Get, path: '/aep/v1/admin/model-gateway/security'});
+  }
+
+  putGatewaySecurityPolicy(input: GatewaySecurityPolicyWrite): Promise<GatewaySecurityPolicy> {
+    return this.send({
+      method: HttpMethod.Put,
+      path: '/aep/v1/admin/model-gateway/security',
+      body: asJson(input),
+      retry: false,
+    });
+  }
+
+  publishGatewaySecurityPolicy(): Promise<GatewaySecurityPublication> {
+    return this.send({method: HttpMethod.Post, path: '/aep/v1/admin/model-gateway/security/publish', retry: false});
+  }
+
+  getGatewaySecurityStatus(): Promise<GatewaySecurityStatus> {
+    return this.send({method: HttpMethod.Get, path: '/aep/v1/admin/model-gateway/security/status'});
   }
 
   getGatewayQuota(userId: string): Promise<GatewayQuota> {

@@ -8,6 +8,14 @@ export type SkillAssignmentWrite = components['schemas']['SkillAssignmentWrite']
 
 /** Values are native source results. The SDK never aggregates usage or costs. */
 export type GatewayNativeLimitPluginsStatus = components['schemas']['GatewayNativeLimitPluginsStatus'];
+export type GatewayAISecurityPluginsStatus = components['schemas']['GatewayAISecurityPluginsStatus'];
+export type GatewayDataMaskingReplaceRule = components['schemas']['GatewayDataMaskingReplaceRule'];
+export type GatewayDataMaskingConfig = components['schemas']['GatewayDataMaskingConfig'];
+export type GatewaySecurityGuardConfig = components['schemas']['GatewaySecurityGuardConfig'];
+export type GatewaySecurityPolicy = components['schemas']['GatewaySecurityPolicy'];
+export type GatewaySecurityPolicyWrite = components['schemas']['GatewaySecurityPolicyWrite'];
+export type GatewaySecurityPublication = components['schemas']['GatewaySecurityPublication'];
+export type GatewaySecurityStatus = components['schemas']['GatewaySecurityStatus'];
 export type GatewayCapabilities = components['schemas']['GatewayCapabilities'];
 export type GatewayNativeResult = components['schemas']['GatewayNativeResult'];
 export type GatewayMetricResult = components['schemas']['GatewayMetricResult'];
@@ -25,10 +33,28 @@ export type GatewayQuota = components['schemas']['GatewayQuota'];
 export type GatewayTestAccess = components['schemas']['GatewayTestAccess'];
 export type GatewayModelTokenRequest = components['schemas']['GatewayModelTokenRequest'];
 export type GatewayModelToken = components['schemas']['GatewayModelToken'];
+export interface GatewayEstimatedCostItem {
+  modelId: string;
+  currency: string | null;
+  inputTokens: number;
+  outputTokens: number;
+  estimatedCost: string | null;
+  priced: boolean;
+}
+export interface GatewayEstimatedCostData {
+  resultType: 'estimated_cost';
+  currency: string | null;
+  totalEstimatedCost: string | null;
+  unpricedModels: string[];
+  currencies?: Record<string, string>;
+  items: GatewayEstimatedCostItem[];
+}
 export type GatewayMetricQuery = {
   start: string; end: string; step?: number;
   expectedDefinition?: GatewayMetricDefinition['id'];
   metric: 'input_tokens' | 'output_tokens' | 'calls' | 'failures' | 'first_token_duration' | 'service_duration'
+    | 'p95_first_token_duration' | 'p99_first_token_duration' | 'p95_service_duration' | 'p99_service_duration'
+    | 'mean_tpot' | 'estimated_cost'
     | 'downstream_qps' | 'upstream_qps' | 'downstream_success_rate' | 'upstream_success_rate' | 'auth_requests';
   groupBy?: 'none' | 'model' | 'route' | 'user' | 'team' | 'role';
   modelId?: string; userId?: string; teamId?: string; roleId?: string;

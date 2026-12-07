@@ -1987,6 +1987,15 @@ export interface components {
             currentPassword: string;
             newPassword: string;
         };
+        GatewayNativeLimitPluginsCapability: {
+            nativeGatewayEnabled: boolean;
+            /** @enum {string} */
+            mode: "official_default" | "partial_override" | "custom_override" | "unobserved";
+            requestDigest: string | null;
+            tokenDigest: string | null;
+            dataPlaneObserved: boolean;
+            runtimeVerified: boolean;
+        };
         GatewayCapabilities: {
             sources: {
                 prometheus: boolean;
@@ -1997,6 +2006,8 @@ export interface components {
             dimensions: ("model" | "route" | "user" | "team" | "role")[];
             metrics: string[];
             unsupported: string[];
+            /** @description Native rate-limit WasmPlugin configuration and observation status in operator mode. Absent outside operator mode or on older servers. runtimeVerified stays strictly false because config/ECDS observation does not prove live Redis-outage enforcement. */
+            nativeLimitPlugins?: components["schemas"]["GatewayNativeLimitPluginsCapability"];
         };
         GatewayNativeResult: {
             /** @enum {string} */
@@ -2093,6 +2104,8 @@ export interface components {
             enabled: boolean;
             /** Format: uri-reference */
             endpoint: string;
+            /** @description Ordered backup upstream endpoints for Envoy priority failover (omitted when empty). */
+            fallbackEndpoints?: string[];
             upstreamModel: string;
             /**
              * @description Wire protocol the gateway serves for this route. openai-compatible routes render through the ai-proxy WasmPlugin; anthropic and openai-realtime routes render as self-contained EnvoyFilter passthroughs with a per-model path prefix. An openai-realtime route must have upstreamModel equal to modelId and must leave providerType empty.
@@ -2105,6 +2118,8 @@ export interface components {
              */
             providerType?: "openai" | "deepseek";
             credentialRef?: components["schemas"]["DataPlaneSecretReference"];
+            /** @description Ordered backup upstream credential references for multi-API-key rotation on openai-compatible routes (omitted when empty). */
+            fallbackCredentialRefs?: components["schemas"]["DataPlaneSecretReference"][];
             /** @description Disables upstream TLS certificate and SAN verification when explicitly opted out by an administrator. Defaults to false. */
             insecureSkipTlsVerify?: boolean;
         };
@@ -2192,7 +2207,7 @@ export interface components {
             /** @description Models present in both sets whose route fields differ from the catalog-derived route. */
             mismatched: {
                 modelId: string;
-                fields: ("enabled" | "endpoint" | "upstreamModel" | "protocol" | "providerType" | "credentialRef")[];
+                fields: ("enabled" | "endpoint" | "upstreamModel" | "protocol" | "providerType" | "credentialRef" | "capabilities" | "clientCredentialRef" | "insecureSkipTlsVerify" | "fallbackEndpoints" | "fallbackCredentialRefs")[];
             }[];
         };
         JsonWebKeySet: {
@@ -3583,6 +3598,12 @@ export interface components {
         };
         AdminModel: components["schemas"]["UserModel"] & {
             credentialId?: string | null;
+            /** @description Ordered backup upstream credential IDs for multi-API-key rotation on openai-compatible routes (max 16). Returned as [] when unset; credential IDs only, never secrets. */
+            fallbackCredentialIds?: string[];
+            /** @description Ordered backup upstream endpoints for Envoy priority failover (max 16). Returned as [] when unset. */
+            fallbackEndpoints?: string[];
+            /** @description Disables upstream TLS certificate and SAN verification when explicitly opted out by an administrator. Defaults to false. */
+            insecureSkipTlsVerify?: boolean;
             /** @description Credential a caller must present to reach this model's gateway routes. The catalog stores the reference only; the key itself is projected to a Secret and inlined into the gateway's key-auth rule at render time, so it never enters the desired state or this response. Null means the model is reachable without a caller key. */
             clientCredentialId?: string | null;
             /**
@@ -3617,12 +3638,18 @@ export interface components {
              * @description Upstream endpoint. It must not embed credentials: a URL carrying userinfo is rejected with 400 INVALID_MODEL, and secrets belong in credentialId. openai-realtime endpoints are the provider base URL to which /realtime is appended (for example https://api.openai.com/v1). A rerank endpoint is a versioned service base (for example https://provider.example/v1 or https://provider.example/api/paas/v4) to which /rerank is appended; a bare host or a path already ending in /rerank is rejected with 400 INVALID_MODEL.
              */
             endpoint?: string;
+            /** @description Ordered backup upstream endpoints for Envoy priority failover (max 16). Each must be an absolute http(s) URL matching the primary endpoint scheme, with valid host/port, no userinfo/query/fragment, and no duplicate host:port across primary and fallbacks. */
+            fallbackEndpoints?: string[];
             /** @description Upstream model identifier. On openai-realtime and rerank creation, a nonempty value supplies the exact catalog model id, preserving dots and case. If omitted, the displayName slug is used. Realtime forwards the model in an unrewritten query and rerank in an unrewritten request body, so in both cases the stored upstream equals the catalog id. */
             upstreamModel?: string;
             localModelRef?: string;
             credentialId?: string | null;
+            /** @description Ordered backup upstream credential IDs for multi-API-key rotation (max 16). Allowed only for openai-compatible protocol when primary credentialId is set; each item must be distinct from primary and deduplicated. */
+            fallbackCredentialIds?: string[];
             /** @description Credential a caller must present to reach this model's gateway routes. It must be an enabled, server-only api_key credential: the control plane projects it to a Secret and the gateway inlines it into its key-auth rule. Null leaves the model reachable without a caller key. */
             clientCredentialId?: string | null;
+            /** @description Disables upstream TLS certificate and SAN verification when explicitly opted out by an administrator. Defaults to false. */
+            insecureSkipTlsVerify?: boolean;
             /** @description Descriptive capability tags. openai-realtime models must include realtime-audio; other protocols must not. A rerank model must include rerank, must not include text, and must be openai-compatible with a versioned service base endpoint; the first violation returns 400 INVALID_MODEL. */
             capabilities: string[];
             reasoningCompatibility?: components["schemas"]["ModelReasoningCompatibility"];
@@ -3638,12 +3665,18 @@ export interface components {
              * @description Upstream endpoint. It must not embed credentials: a URL carrying userinfo is rejected with 400 INVALID_MODEL, and secrets belong in credentialId. openai-realtime endpoints are the provider base URL to which /realtime is appended; a rerank endpoint is a versioned service base to which /rerank is appended.
              */
             endpoint?: string;
+            /** @description Ordered backup upstream endpoints for Envoy priority failover (max 16). Pass [] to clear. */
+            fallbackEndpoints?: string[];
             /** @description Upstream model identifier. An openai-realtime or rerank model cannot be patched to a value other than its id: neither wire forwards a rewritten model string, so a divergent value would leave the model reachable only by its catalog id and green on a direct upstream probe. */
             upstreamModel?: string;
             localModelRef?: string;
             credentialId?: string | null;
+            /** @description Ordered backup upstream credential IDs for multi-API-key rotation (max 16). Allowed only for openai-compatible protocol when primary credentialId is set. Pass [] to clear. */
+            fallbackCredentialIds?: string[];
             /** @description Credential a caller must present to reach this model's gateway routes. It must be an enabled, server-only api_key credential: the control plane projects it to a Secret and the gateway inlines it into its key-auth rule. Null removes the caller-key requirement. */
             clientCredentialId?: string | null;
+            /** @description Disables upstream TLS certificate and SAN verification when explicitly opted out by an administrator. Defaults to false. */
+            insecureSkipTlsVerify?: boolean;
             /** @description Descriptive capability tags. Adding rerank requires the row to be openai-compatible with a versioned service base endpoint and no text capability; otherwise the PATCH returns 400 INVALID_MODEL. */
             capabilities?: string[];
             reasoningCompatibility?: components["schemas"]["ModelReasoningCompatibility"] | null;

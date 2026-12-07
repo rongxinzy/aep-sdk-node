@@ -9,8 +9,7 @@ export type SkillAssignmentWrite = components['schemas']['SkillAssignmentWrite']
 /** Values are native source results. The SDK never aggregates usage or costs. */
 export type GatewayNativeLimitPluginsStatus = components['schemas']['GatewayNativeLimitPluginsStatus'];
 export type GatewayAISecurityPluginsStatus = components['schemas']['GatewayAISecurityPluginsStatus'];
-export type GatewayDataMaskingBuiltinRule = components['schemas']['GatewayDataMaskingBuiltinRule'];
-export type GatewayDataMaskingCustomRule = components['schemas']['GatewayDataMaskingCustomRule'];
+export type GatewayDataMaskingReplaceRule = components['schemas']['GatewayDataMaskingReplaceRule'];
 export type GatewayDataMaskingConfig = components['schemas']['GatewayDataMaskingConfig'];
 export type GatewaySecurityGuardConfig = components['schemas']['GatewaySecurityGuardConfig'];
 export type GatewaySecurityPolicy = components['schemas']['GatewaySecurityPolicy'];

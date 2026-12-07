@@ -10,6 +10,7 @@ import {
   type DataPlaneDesiredState,
   type DataPlaneStatus,
   type GatewayCapabilities,
+  type GatewayDataMaskingReplaceRule,
   type GatewayNativeLimitPluginsStatus,
   type GatewaySecurityPolicy,
   type GatewaySecurityPolicyWrite,
@@ -186,6 +187,7 @@ describe('native gateway SDK contracts', () => {
 
   test('supports P1 cross-model fallback, gateway security policy lifecycle, and P95/P99/TPOT/estimated_cost metrics', async () => {
     const requests: AepRequest[] = [];
+    const customRule: GatewayDataMaskingReplaceRule = {regex: 'EMP-[0-9]{6}', type: 'replace', value: '[EMP]', restore: true};
     const policy: GatewaySecurityPolicy = {
       version: 2,
       dataMasking: {
@@ -196,7 +198,7 @@ describe('native gateway SDK contracts', () => {
         denyMessage: 'Blocked by masking policy',
         denyWords: ['secret-project'],
         builtinRules: ['phone', 'email', 'api_key'],
-        customRules: [{regex: 'EMP-[0-9]{6}', type: 'replace', value: '[EMP]', restore: true}],
+        customRules: [customRule],
       },
       securityGuard: {
         enabled: true,

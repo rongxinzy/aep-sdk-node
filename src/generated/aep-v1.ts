@@ -2007,9 +2007,7 @@ export interface components {
             securityGuardDigest: string | null;
             runtimeVerified: boolean;
         };
-        /** @enum {string} */
-        GatewayDataMaskingBuiltinRule: "phone" | "email" | "id_card" | "bank_card" | "api_key";
-        GatewayDataMaskingCustomRule: {
+        GatewayDataMaskingReplaceRule: {
             regex: string;
             /** @enum {string} */
             type: "replace" | "hash";
@@ -2024,8 +2022,8 @@ export interface components {
             denyCode?: number;
             denyMessage?: string;
             denyWords?: string[];
-            builtinRules?: components["schemas"]["GatewayDataMaskingBuiltinRule"][];
-            customRules?: components["schemas"]["GatewayDataMaskingCustomRule"][];
+            builtinRules?: ("phone" | "email" | "id_card" | "bank_card" | "api_key")[];
+            customRules?: components["schemas"]["GatewayDataMaskingReplaceRule"][];
         };
         GatewaySecurityGuardConfig: {
             enabled: boolean;

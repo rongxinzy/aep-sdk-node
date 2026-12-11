@@ -17,7 +17,7 @@ export interface paths {
         /** @description Requires connectors.read, granted through roles. Only the authenticated deployment's enterprise catalog is visible; personal MCP entries are not exposed here. Filters are intersected. Stable id order, opaque cursor bound to deployment and filters. Invalid or mismatched cursors return 400. */
         get: operations["listConnectors"];
         put?: never;
-        /** @description Requires connectors.write, granted through roles. Creates a server-owned id and version 1 in the authenticated deployment. Maintainer must be an active user in that deployment; maintenance ownership grants no access. Credentials are authorized opaque AEP references only. No inline secrets, caller-supplied effective roles, native gateway tokens or runtime URLs. Does not grant resource access or prove any consumer has adopted it. No automatic retry after an uncertain acknowledgement. */
+        /** @description Requires connectors.write, granted through roles. Creates a server-owned id and version 1 in the authenticated deployment. Maintainer must be an active user in that deployment; maintenance ownership grants no access. Accepts an authorized opaque AEP credential reference or a write-only inlineApiKey with credential management permissions. Roles are resolved by the service. A successful write does not prove runtime adoption. No automatic retry after an uncertain acknowledgement. */
         post: operations["createConnector"];
         delete?: never;
         options?: never;
@@ -39,7 +39,7 @@ export interface paths {
         };
         /** @description Requires connectors.read. Missing or cross-deployment identifiers return the same 404. */
         get: operations["getConnector"];
-        /** @description Requires connectors.write. Replaces editable metadata at expectedVersion, increments version and invalidates any connectivity result for an older version. Kind is immutable; changing it requires a new record. Null credentialRef explicitly clears the reference; it never deletes a stored credential. Disabled entries cannot be newly loaded, but persisted metadata alone does not prove runtime revocation. Native publication and consumer adoption must be verified separately. No automatic write retry. */
+        /** @description Requires connectors.write. Replaces editable metadata at expectedVersion, increments version and invalidates any connectivity result for an older version. Kind is immutable; changing it requires a new record. Null credentialRef clears the reference or lets inlineApiKey create a new one. Existing credentials are retained. Disabled entries cannot be newly loaded, but persisted metadata alone does not prove runtime revocation. Native publication and consumer adoption must be verified separately. No automatic write retry. */
         put: operations["updateConnector"];
         post?: never;
         /** @description Requires connectors.write and expectedVersion. Enabled records and business references do not need to be cleared first. Deletion atomically disables and tombstones the catalog entry, supersedes unfinished publications and closes their outbox work. Historical records are retained and fail closed after the catalog entry is removed. No force or cascading deletion. Native registrations are retired asynchronously by the publisher after no enabled catalog references them; a registration shared by another enabled connector is retained. Stored credentials are retained. Successful deletion removes the resource from catalog reads (subsequent GET returns 404) while preserving its database tombstone, immutable publication, native ownership and business-reference history. It is not a purge or merely disabling the entry. No automatic retry after an uncertain acknowledgement. */
@@ -158,6 +158,92 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/aep/v1/admin/personal-mcp-rules": {
+        parameters: {
+            query?: never;
+            header: {
+                "X-AEP-Protocol-Version": components["parameters"]["ProtocolVersion"];
+                "X-Request-ID"?: components["parameters"]["RequestId"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Requires connectors.read. Lists deployment-scoped administrator deny rules for personal MCP destinations. */
+        get: operations["listPersonalMCPRules"];
+        put?: never;
+        /** @description Requires connectors.write. Creates an administrator deny selector (domain or url_prefix) blocking personal MCP destinations. */
+        post: operations["createPersonalMCPRule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/aep/v1/admin/personal-mcp-rules/{ruleId}": {
+        parameters: {
+            query?: never;
+            header: {
+                "X-AEP-Protocol-Version": components["parameters"]["ProtocolVersion"];
+                "X-Request-ID"?: components["parameters"]["RequestId"];
+            };
+            path: {
+                ruleId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** @description Requires connectors.write. Deletes an administrator personal MCP deny rule. */
+        delete: operations["deletePersonalMCPRule"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/aep/v1/user/connectors": {
+        parameters: {
+            query?: never;
+            header: {
+                "X-AEP-Protocol-Version": components["parameters"]["ProtocolVersion"];
+                "X-Request-ID"?: components["parameters"]["RequestId"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Lists personal MCP connectors owned by the authenticated user in the current deployment. */
+        get: operations["listPersonalConnectors"];
+        put?: never;
+        /** @description Registers an owner-scoped personal MCP connector for the authenticated user. Inline credentials are forbidden and rejected. Destinations matching an administrator deny rule or targeting loopback/private/cluster-internal hosts are rejected. */
+        post: operations["createPersonalConnector"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/aep/v1/user/connectors/{connectorId}": {
+        parameters: {
+            query?: never;
+            header: {
+                "X-AEP-Protocol-Version": components["parameters"]["ProtocolVersion"];
+                "X-Request-ID"?: components["parameters"]["RequestId"];
+            };
+            path: {
+                connectorId: components["parameters"]["ConnectorId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** @description Deletes a personal MCP connector owned by the authenticated user. Shared enterprise catalog connectors are never modified. */
+        delete: operations["deletePersonalConnector"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -170,12 +256,14 @@ export interface components {
             enabled: boolean;
             source: components["schemas"]["ConnectorSource"];
             /**
-             * @description none requires null credentialRef; shared requires an authorized server-managed reference; per_user requires null here and separate personal authorization before execution. Availability grants no data access.
+             * @description none requires null credentialRef; shared requires an authorized server-managed reference or an inline API key; per_user requires null here and separate personal authorization before execution. Availability grants no data access.
              * @enum {string}
              */
             credentialRequirement: "none" | "shared" | "per_user";
             /** @description Opaque AEP Credential id, never a value, Kubernetes Secret or gateway token. */
             credentialRef: string | null;
+            /** @description Requires credentials.write and credentials.assign in addition to connectors.write. Creates an encrypted server-only credential in the same transaction as the connector write. Grants come from the caller's effective roles for a first key, or from the former credential's role assignments when replacing a key. The former credential is retained. */
+            inlineApiKey?: string;
         };
         ConnectorWrite: components["schemas"]["ConnectorFields"];
         ConnectorUpdate: components["schemas"]["ConnectorFields"] & {
@@ -252,6 +340,65 @@ export interface components {
             observedAt?: string;
             /** Format: date-time */
             validUntil?: string;
+        };
+        PersonalMCPRuleWrite: {
+            /** @enum {string} */
+            matchType: "domain" | "url_prefix";
+            matchValue: string;
+            reason: string;
+        };
+        PersonalMCPRule: {
+            id: string;
+            /** @enum {string} */
+            matchType: "domain" | "url_prefix";
+            matchValue: string;
+            reason: string;
+            enabled: boolean;
+            createdBy: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        PersonalMCPRuleList: {
+            items: components["schemas"]["PersonalMCPRule"][];
+        };
+        UserPersonalConnectorWrite: {
+            name: string;
+            description?: string;
+            /** @enum {string} */
+            transport: "streamable_http" | "sse";
+            url: components["schemas"]["ConnectorSourceUrl"];
+            revision: string;
+        };
+        PersonalConnectorRecord: {
+            id: string;
+            version: components["schemas"]["ConnectorVersion"];
+            name: string;
+            description: string;
+            maintainerUserId: string;
+            enabled: boolean;
+            source: components["schemas"]["ConnectorSource"];
+            /** @enum {string} */
+            authMode: "none" | "bearer" | "header";
+            headerName: string | null;
+            /** @enum {string} */
+            credentialRequirement: "per_user";
+            credentialRef: string | null;
+            readonly assetId?: string;
+            readonly assetType?: string;
+            connectivity: components["schemas"]["ConnectorConnectivity"] | null;
+            /** Format: date-time */
+            runtimeLastIsolatedAt?: string;
+            runtimeLastError?: string;
+            runtimeIsolated?: boolean;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        PersonalConnectorList: {
+            items: components["schemas"]["PersonalConnectorRecord"][];
         };
         Problem: {
             /** Format: uri */
@@ -373,6 +520,8 @@ export interface operations {
                 cursor?: components["parameters"]["Cursor"];
                 limit?: components["parameters"]["Limit"];
                 kind?: "mcp" | "openapi" | "skill";
+                /** @description Excludes managed asset associations from the catalog page before pagination. */
+                excludeManagedAssets?: boolean;
                 enabled?: boolean;
                 search?: string;
             };
@@ -649,6 +798,158 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ConnectorImpact"];
                 };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listPersonalMCPRules: {
+        parameters: {
+            query?: never;
+            header: {
+                "X-AEP-Protocol-Version": components["parameters"]["ProtocolVersion"];
+                "X-Request-ID"?: components["parameters"]["RequestId"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Personal MCP deny rules */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PersonalMCPRuleList"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    createPersonalMCPRule: {
+        parameters: {
+            query?: never;
+            header: {
+                "X-AEP-Protocol-Version": components["parameters"]["ProtocolVersion"];
+                "X-Request-ID"?: components["parameters"]["RequestId"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PersonalMCPRuleWrite"];
+            };
+        };
+        responses: {
+            /** @description Personal MCP deny rule created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PersonalMCPRule"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    deletePersonalMCPRule: {
+        parameters: {
+            query?: never;
+            header: {
+                "X-AEP-Protocol-Version": components["parameters"]["ProtocolVersion"];
+                "X-Request-ID"?: components["parameters"]["RequestId"];
+            };
+            path: {
+                ruleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Personal MCP deny rule deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listPersonalConnectors: {
+        parameters: {
+            query?: never;
+            header: {
+                "X-AEP-Protocol-Version": components["parameters"]["ProtocolVersion"];
+                "X-Request-ID"?: components["parameters"]["RequestId"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description User-owned personal MCP connectors */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PersonalConnectorList"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    createPersonalConnector: {
+        parameters: {
+            query?: never;
+            header: {
+                "X-AEP-Protocol-Version": components["parameters"]["ProtocolVersion"];
+                "X-Request-ID"?: components["parameters"]["RequestId"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UserPersonalConnectorWrite"];
+            };
+        };
+        responses: {
+            /** @description Personal MCP connector created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PersonalConnectorRecord"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    deletePersonalConnector: {
+        parameters: {
+            query?: never;
+            header: {
+                "X-AEP-Protocol-Version": components["parameters"]["ProtocolVersion"];
+                "X-Request-ID"?: components["parameters"]["RequestId"];
+            };
+            path: {
+                connectorId: components["parameters"]["ConnectorId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Personal MCP connector deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             default: components["responses"]["Problem"];
         };

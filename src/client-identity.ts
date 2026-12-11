@@ -8,6 +8,10 @@ import type {
   UpdateAgentProfileRequest,
   UpdateAgentProfileResponse,
   CreateIdentitySourceRequest,
+  PutIdentitySourceSecretRequest,
+  SyncIdentitySourceRequest,
+  SyncIdentitySourceResponse,
+  UpdateIdentitySourceRequest,
   IdentityMapping,
   IdentityMappingPage,
   IdentityMappingResult,
@@ -146,6 +150,34 @@ export class AepIdentityClient extends AepSessionClient {
 
   createIdentitySource(input: CreateIdentitySourceRequest): Promise<IdentitySource> {
     return this.send({method: HttpMethod.Post, path: '/aep/v1/admin/identity-sources', body: asJson(input)});
+  }
+
+  updateIdentitySource(sourceId: string, input: UpdateIdentitySourceRequest): Promise<IdentitySource> {
+    return this.send({
+      method: HttpMethod.Patch,
+      path: `/aep/v1/admin/identity-sources/${segment(sourceId)}`,
+      body: asJson(input),
+      retry: false,
+    });
+  }
+
+  putIdentitySourceSecret(sourceId: string, input: PutIdentitySourceSecretRequest): Promise<void> {
+    return this.send({
+      method: HttpMethod.Put,
+      path: `/aep/v1/admin/identity-sources/${segment(sourceId)}/secret`,
+      body: asJson(input),
+      responseType: 'empty',
+      retry: false,
+    });
+  }
+
+  syncIdentitySource(sourceId: string, input: Partial<SyncIdentitySourceRequest> = {}): Promise<SyncIdentitySourceResponse> {
+    return this.send({
+      method: HttpMethod.Post,
+      path: `/aep/v1/admin/identity-sources/${segment(sourceId)}/sync`,
+      body: asJson(input),
+      retry: false,
+    });
   }
 
   listIdentityMappings(

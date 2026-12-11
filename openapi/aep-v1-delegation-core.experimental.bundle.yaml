@@ -1,0 +1,167 @@
+openapi: 3.1.0
+info:
+  title: AEP experimental delegation core schemas
+  version: 0.0.0-experimental
+  description: Schema-only core transport contract. No HTTP routes are exposed or assigned.
+  license:
+    name: Apache 2.0
+    identifier: Apache-2.0
+servers:
+  - url: https://enterprise.example.com/aep/v1
+paths: {}
+components:
+  schemas:
+    DelegationInput:
+      type: object
+      additionalProperties: false
+      required:
+        - method
+        - target_id
+        - target_generation
+        - root_request_id
+        - task_nonce
+        - text
+      properties:
+        method:
+          type: string
+          enum:
+            - message/send
+            - message/stream
+        target_id:
+          type: string
+          minLength: 1
+          maxLength: 256
+        target_generation:
+          type: string
+          minLength: 1
+          maxLength: 256
+        root_request_id:
+          type: string
+          minLength: 1
+          maxLength: 256
+        task_nonce:
+          type: string
+          minLength: 1
+          maxLength: 256
+        text:
+          type: string
+          minLength: 1
+          maxLength: 65536
+          description: Also limited to 65536 UTF-8 bytes. No normalization.
+    ConsumeDelegationInput:
+      type: object
+      additionalProperties: false
+      required:
+        - request
+        - proof
+        - operation_id
+      properties:
+        request:
+          $ref: '#/components/schemas/DelegationInput'
+        proof:
+          type: string
+          minLength: 1
+          maxLength: 16384
+          writeOnly: true
+        operation_id:
+          type: string
+          minLength: 1
+          maxLength: 256
+    DelegationStateInput:
+      type: object
+      additionalProperties: false
+      required:
+        - grant_id
+        - operation_id
+      properties:
+        grant_id:
+          type: string
+          minLength: 1
+        operation_id:
+          type: string
+          minLength: 1
+          maxLength: 256
+    IssuedDelegation:
+      type: object
+      additionalProperties: false
+      required:
+        - grant_id
+        - proof
+      properties:
+        grant_id:
+          type: string
+        proof:
+          type: string
+          maxLength: 16384
+          description: Sensitive admission proof returned once; never log or persist in task output.
+    ValidatedDelegationContext:
+      type: object
+      additionalProperties: false
+      required:
+        - schema_version
+        - deployment_id
+        - human_id
+        - human_session_id
+        - caller_id
+        - caller_session_id
+        - target_id
+        - target_generation
+        - audience
+        - grant_id
+        - root_request_id
+        - task_nonce
+        - request_digest
+        - method
+        - operation_id
+        - lease_expires_at
+      properties:
+        schema_version:
+          type: integer
+          const: 1
+        deployment_id:
+          type: string
+        human_id:
+          type: string
+        human_session_id:
+          type: string
+        caller_id:
+          type: string
+        caller_session_id:
+          type: string
+        target_id:
+          type: string
+        target_generation:
+          type: string
+        audience:
+          type: string
+        grant_id:
+          type: string
+        root_request_id:
+          type: string
+        task_nonce:
+          type: string
+        request_digest:
+          type: string
+          pattern: ^[0-9a-f]{64}$
+        method:
+          type: string
+          enum:
+            - message/send
+            - message/stream
+        operation_id:
+          type: string
+        lease_expires_at:
+          type: string
+          format: date-time
+    ConsumeDelegationResult:
+      type: object
+      additionalProperties: false
+      required:
+        - execute
+        - context
+      properties:
+        execute:
+          type: boolean
+          description: True only for the unique atomic claim winner. Never true for a retry.
+        context:
+          $ref: '#/components/schemas/ValidatedDelegationContext'

@@ -1,0 +1,1156 @@
+openapi: 3.1.0
+info:
+  title: AEP connector catalog API
+  version: 1.0.0
+  description: Additive management contract. This contract and its SDK do not imply a deployed implementation or advertise an enabled service capability. AEP owns business metadata and policy; native gateways own MCP registration, discovery and execution. Saving a record is not runtime adoption.
+  license:
+    name: Apache 2.0
+    identifier: Apache-2.0
+servers:
+  - url: /
+security:
+  - bearerAuth: []
+tags:
+  - name: Admin Connectors
+  - name: Personal Connectors
+paths:
+  /aep/v1/admin/connectors:
+    parameters:
+      - $ref: '#/components/parameters/ProtocolVersion'
+      - $ref: '#/components/parameters/RequestId'
+    get:
+      tags:
+        - Admin Connectors
+      operationId: listConnectors
+      description: Requires connectors.read, granted through roles. Only the authenticated deployment's enterprise catalog is visible; personal MCP entries are not exposed here. Filters are intersected. Stable id order, opaque cursor bound to deployment and filters. Invalid or mismatched cursors return 400.
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+        - name: kind
+          in: query
+          schema:
+            type: string
+            enum:
+              - mcp
+              - openapi
+              - skill
+        - name: excludeManagedAssets
+          in: query
+          description: Excludes managed asset associations from the catalog page before pagination.
+          schema:
+            type: boolean
+            default: false
+        - name: enabled
+          in: query
+          schema:
+            type: boolean
+        - name: search
+          in: query
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 200
+      responses:
+        '200':
+          description: Secret-free catalog metadata; not an effective authorization decision.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConnectorPage'
+        default:
+          $ref: '#/components/responses/Problem'
+    post:
+      tags:
+        - Admin Connectors
+      operationId: createConnector
+      description: Requires connectors.write, granted through roles. Creates a server-owned id and version 1 in the authenticated deployment. Maintainer must be an active user in that deployment; maintenance ownership grants no access. Accepts an authorized opaque AEP credential reference or a write-only inlineApiKey with credential management permissions. Roles are resolved by the service. A successful write does not prove runtime adoption. No automatic retry after an uncertain acknowledgement.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConnectorWrite'
+      responses:
+        '201':
+          description: Catalog record persisted, not a runtime readiness signal.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Connector'
+        default:
+          $ref: '#/components/responses/Problem'
+  /aep/v1/admin/connectors/{connectorId}:
+    parameters:
+      - $ref: '#/components/parameters/ProtocolVersion'
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/ConnectorId'
+    get:
+      tags:
+        - Admin Connectors
+      operationId: getConnector
+      description: Requires connectors.read. Missing or cross-deployment identifiers return the same 404.
+      responses:
+        '200':
+          description: Catalog metadata; credentials are never resolved in this response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Connector'
+        default:
+          $ref: '#/components/responses/Problem'
+    put:
+      tags:
+        - Admin Connectors
+      operationId: updateConnector
+      description: Requires connectors.write. Replaces editable metadata at expectedVersion, increments version and invalidates any connectivity result for an older version. Kind is immutable; changing it requires a new record. Null credentialRef clears the reference or lets inlineApiKey create a new one. Existing credentials are retained. Disabled entries cannot be newly loaded, but persisted metadata alone does not prove runtime revocation. Native publication and consumer adoption must be verified separately. No automatic write retry.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConnectorUpdate'
+      responses:
+        '200':
+          description: Persisted replacement and incremented version.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Connector'
+        default:
+          $ref: '#/components/responses/Problem'
+    delete:
+      tags:
+        - Admin Connectors
+      operationId: deleteConnector
+      description: Requires connectors.write and expectedVersion. Enabled records and business references do not need to be cleared first. Deletion atomically disables and tombstones the catalog entry, supersedes unfinished publications and closes their outbox work. Historical records are retained and fail closed after the catalog entry is removed. No force or cascading deletion. Native registrations are retired asynchronously by the publisher after no enabled catalog references them; a registration shared by another enabled connector is retained. Stored credentials are retained. Successful deletion removes the resource from catalog reads (subsequent GET returns 404) while preserving its database tombstone, immutable publication, native ownership and business-reference history. It is not a purge or merely disabling the entry. No automatic retry after an uncertain acknowledgement.
+      parameters:
+        - name: expectedVersion
+          in: query
+          required: true
+          schema:
+            $ref: '#/components/schemas/ConnectorVersion'
+      responses:
+        '204':
+          description: Catalog resource removed immediately; history and stored credentials retained, with native retirement completed asynchronously when applicable.
+        default:
+          $ref: '#/components/responses/Problem'
+  /aep/v1/admin/connectors/{connectorId}/connectivity:
+    parameters:
+      - $ref: '#/components/parameters/ProtocolVersion'
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/ConnectorId'
+    post:
+      tags:
+        - Admin Connectors
+      operationId: checkConnectorConnectivity
+      description: Requires connectors.write. Bounded native discovery/validation against the saved version, never executes a tool. Uses server-side credentials and reviewed egress/DNS/IP rules, including every redirect. A disabled record may be checked but is not enabled by this operation. Stale results cannot replace a newer version's result. Submits exactly one durable connectivity-check to the restricted publisher and waits up to 15 seconds. Only a completed observation returns 200 with this original response shape; pending, failed or cancelled work is never reported as success. After admission the Location header identifies the operation for explicit GET polling, including on a 503 wait timeout. The admitted task can continue after this request ends. Do not repeat POST after a lost acknowledgement or wait timeout. Clients needing the full operation deadline should use create/get connectivity-checks explicitly.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+                - expectedVersion
+              properties:
+                expectedVersion:
+                  $ref: '#/components/schemas/ConnectorVersion'
+      responses:
+        '200':
+          description: Native connectivity outcome, including unavailable/unsupported, not runtime adoption.
+          headers:
+            Location:
+              description: Relative URL of the admitted connectivity-check operation.
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConnectorConnectivity'
+        default:
+          $ref: '#/components/responses/Problem'
+  /aep/v1/admin/connectors/{connectorId}/connectivity-checks:
+    parameters:
+      - $ref: '#/components/parameters/ProtocolVersion'
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/ConnectorId'
+    post:
+      tags:
+        - Admin Connectors
+      operationId: createConnectorConnectivityCheck
+      description: Requires current connectors.write through roles in the authenticated deployment and the saved expectedVersion; stale versions return 409. Atomically persists a bounded, durable check request and audit record. HTTP acceptance never means connectivity, publication or adoption. A separate restricted publisher performs native discovery, never tool execution; the HTTP identity does not receive native management secrets. The worker revalidates requester session, current role permission, deployment, source/version, ownership and credential policy before native access and before committing an observation. Checks of disabled records must not enable the catalog or grant consumption. Native egress/DNS/IP and redirect rules remain enforced. Unsupported sources or credential modes yield an explicit unsupported outcome, never false availability. Acceptance starts a server-owned deadline, at most 120 seconds after createdAt; expiry is observable even if the publisher is unavailable. No automatic retry after an uncertain acknowledgement. Repeating a submission may create another operation; it is not an idempotency key.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+                - expectedVersion
+              properties:
+                expectedVersion:
+                  $ref: '#/components/schemas/ConnectorVersion'
+      responses:
+        '202':
+          description: Durable pending operation; no successful discovery is implied.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConnectorConnectivityCheck'
+        default:
+          $ref: '#/components/responses/Problem'
+  /aep/v1/admin/connectors/{connectorId}/connectivity-checks/{checkId}:
+    parameters:
+      - $ref: '#/components/parameters/ProtocolVersion'
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/ConnectorId'
+      - name: checkId
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 200
+    get:
+      tags:
+        - Admin Connectors
+      operationId: getConnectorConnectivityCheck
+      description: Requires current connectors.write through roles, including every poll. Missing, deleted, cross-deployment or mismatched connector/check IDs return the same 404. A revoked reader cannot keep polling using an already known ID. Results contain bounded native tool metadata only; no native IDs, management URLs, tokens, headers or raw errors. Pending/running work becomes superseded if the saved connector version changes, cancelled if the requester's session/permission is revoked, or failed on dependency loss or deadline expiry. No partial tool lists. A completed operation retains its historical version-labelled result; it cannot replace connectivity for a newer catalog version. For the same version, an older submitted check cannot overwrite a later check's published observation. Historical success is not current readiness. GET does not start, replay or retry native discovery. Clients control bounded polling and stop on completed, superseded, cancelled or failed. This adds no consumer loading or effective resource permission.
+      responses:
+        '200':
+          description: Current operation state, not a runtime adoption receipt.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConnectorConnectivityCheck'
+        default:
+          $ref: '#/components/responses/Problem'
+  /aep/v1/admin/connector-inventory:
+    parameters:
+      - $ref: '#/components/parameters/ProtocolVersion'
+      - $ref: '#/components/parameters/RequestId'
+    get:
+      tags:
+        - Admin Connectors
+      operationId: getConnectorInventoryStatus
+      description: Requires connectors.read. Reports the trusted observer lease for the configured consumer namespace without exposing consumer identities or secret material. Consumers fail closed when the lease is missing, expired or superseded by the current inventory; this is the read-only diagnosis for that state, not a way to extend the lease.
+      responses:
+        '200':
+          description: Current lease state for the consumer namespace.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConnectorInventoryStatus'
+        default:
+          $ref: '#/components/responses/Problem'
+  /aep/v1/admin/connectors/{connectorId}/impact:
+    parameters:
+      - $ref: '#/components/parameters/ProtocolVersion'
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/ConnectorId'
+    get:
+      tags:
+        - Admin Connectors
+      operationId: getConnectorImpact
+      description: Requires connectors.read. Paginated references at the returned version. hasReferences covers the full reference set, not just this page. These references explain deletion impact but do not block deletion. Each item includes a human-readable displayName derived from the referenced role, user, team, consumer or policy reason. Principal bindings here are consumption/restriction metadata; access grants are role allow rules.
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: References visible to an authorized catalog administrator.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConnectorImpact'
+        default:
+          $ref: '#/components/responses/Problem'
+  /aep/v1/admin/personal-mcp-rules:
+    parameters:
+      - $ref: '#/components/parameters/ProtocolVersion'
+      - $ref: '#/components/parameters/RequestId'
+    get:
+      tags:
+        - Admin Connectors
+      operationId: listPersonalMCPRules
+      description: Requires connectors.read. Lists deployment-scoped administrator deny rules for personal MCP destinations.
+      responses:
+        '200':
+          description: Personal MCP deny rules
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PersonalMCPRuleList'
+        default:
+          $ref: '#/components/responses/Problem'
+    post:
+      tags:
+        - Admin Connectors
+      operationId: createPersonalMCPRule
+      description: Requires connectors.write. Creates an administrator deny selector (domain or url_prefix) blocking personal MCP destinations.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PersonalMCPRuleWrite'
+      responses:
+        '201':
+          description: Personal MCP deny rule created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PersonalMCPRule'
+        default:
+          $ref: '#/components/responses/Problem'
+  /aep/v1/admin/personal-mcp-rules/{ruleId}:
+    parameters:
+      - $ref: '#/components/parameters/ProtocolVersion'
+      - $ref: '#/components/parameters/RequestId'
+      - name: ruleId
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 200
+    delete:
+      tags:
+        - Admin Connectors
+      operationId: deletePersonalMCPRule
+      description: Requires connectors.write. Deletes an administrator personal MCP deny rule.
+      responses:
+        '204':
+          description: Personal MCP deny rule deleted
+        default:
+          $ref: '#/components/responses/Problem'
+  /aep/v1/user/connectors:
+    parameters:
+      - $ref: '#/components/parameters/ProtocolVersion'
+      - $ref: '#/components/parameters/RequestId'
+    get:
+      tags:
+        - Personal Connectors
+      operationId: listPersonalConnectors
+      description: Lists personal MCP connectors owned by the authenticated user in the current deployment.
+      responses:
+        '200':
+          description: User-owned personal MCP connectors
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PersonalConnectorList'
+        default:
+          $ref: '#/components/responses/Problem'
+    post:
+      tags:
+        - Personal Connectors
+      operationId: createPersonalConnector
+      description: Registers an owner-scoped personal MCP connector for the authenticated user. Inline credentials are forbidden and rejected. Destinations matching an administrator deny rule or targeting loopback/private/cluster-internal hosts are rejected.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserPersonalConnectorWrite'
+      responses:
+        '201':
+          description: Personal MCP connector created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PersonalConnectorRecord'
+        default:
+          $ref: '#/components/responses/Problem'
+  /aep/v1/user/connectors/{connectorId}:
+    parameters:
+      - $ref: '#/components/parameters/ProtocolVersion'
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/ConnectorId'
+    delete:
+      tags:
+        - Personal Connectors
+      operationId: deletePersonalConnector
+      description: Deletes a personal MCP connector owned by the authenticated user. Shared enterprise catalog connectors are never modified.
+      responses:
+        '204':
+          description: Personal MCP connector deleted
+        default:
+          $ref: '#/components/responses/Problem'
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  parameters:
+    ProtocolVersion:
+      name: X-AEP-Protocol-Version
+      in: header
+      required: true
+      schema:
+        type: string
+        const: '1.0'
+    RequestId:
+      name: X-Request-ID
+      in: header
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 200
+    ConnectorId:
+      name: connectorId
+      in: path
+      required: true
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 200
+    Cursor:
+      name: cursor
+      in: query
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 2000
+    Limit:
+      name: limit
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 50
+  responses:
+    Problem:
+      description: RFC 9457 problem. 400 INVALID_CONNECTOR (including secret-bearing source URLs or invalid cursors); 401 TOKEN_INVALID; 403 ACCESS_DENIED; 404 RESOURCE_NOT_FOUND; 409 VERSION_CONFLICT; 426 PROTOCOL_VERSION_UNSUPPORTED; 503 CONNECTOR_DEPENDENCY_UNAVAILABLE. Details must not include credentials, raw native errors or upstream bodies.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+  schemas:
+    ConnectorVersion:
+      type: integer
+      minimum: 1
+      maximum: 9007199254740991
+    ConnectorFields:
+      type: object
+      required:
+        - name
+        - description
+        - maintainerUserId
+        - enabled
+        - source
+        - credentialRequirement
+        - credentialRef
+      if:
+        required:
+          - inlineApiKey
+        properties:
+          inlineApiKey: {}
+      then:
+        properties:
+          credentialRequirement:
+            const: shared
+          credentialRef:
+            type: 'null'
+      else:
+        if:
+          properties:
+            credentialRequirement:
+              const: shared
+        then:
+          properties:
+            credentialRef:
+              type: string
+              minLength: 1
+              maxLength: 200
+        else:
+          properties:
+            credentialRef:
+              type: 'null'
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+        description:
+          type: string
+          maxLength: 2000
+        maintainerUserId:
+          type: string
+          minLength: 1
+          maxLength: 200
+        enabled:
+          type: boolean
+        source:
+          $ref: '#/components/schemas/ConnectorSource'
+        credentialRequirement:
+          type: string
+          enum:
+            - none
+            - shared
+            - per_user
+          description: none requires null credentialRef; shared requires an authorized server-managed reference or an inline API key; per_user requires null here and separate personal authorization before execution. Availability grants no data access.
+        credentialRef:
+          type:
+            - string
+            - 'null'
+          minLength: 1
+          maxLength: 200
+          description: Opaque AEP Credential id, never a value, Kubernetes Secret or gateway token.
+        inlineApiKey:
+          type: string
+          writeOnly: true
+          minLength: 1
+          maxLength: 4096
+          pattern: ^(?=.*\S)[^\x00-\x1f\x7f-\x9f]+$
+          description: Requires credentials.write and credentials.assign in addition to connectors.write. Creates an encrypted server-only credential in the same transaction as the connector write. Grants come from the caller's effective roles for a first key, or from the former credential's role assignments when replacing a key. The former credential is retained.
+    ConnectorWrite:
+      unevaluatedProperties: false
+      allOf:
+        - $ref: '#/components/schemas/ConnectorFields'
+    ConnectorUpdate:
+      unevaluatedProperties: false
+      allOf:
+        - $ref: '#/components/schemas/ConnectorFields'
+        - type: object
+          required:
+            - expectedVersion
+          properties:
+            expectedVersion:
+              $ref: '#/components/schemas/ConnectorVersion'
+    Connector:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - version
+        - name
+        - description
+        - maintainerUserId
+        - enabled
+        - source
+        - credentialRequirement
+        - credentialRef
+        - createdAt
+        - updatedAt
+        - connectivity
+      properties:
+        id:
+          type: string
+          minLength: 1
+          maxLength: 200
+        version:
+          $ref: '#/components/schemas/ConnectorVersion'
+        name:
+          type: string
+        description:
+          type: string
+        maintainerUserId:
+          type: string
+        enabled:
+          type: boolean
+        source:
+          $ref: '#/components/schemas/ConnectorSource'
+        assetId:
+          type: string
+          readOnly: true
+          description: Managed asset association; immutable through catalog writes.
+        assetType:
+          type: string
+          readOnly: true
+          description: Managed asset type for separate asset MCP presentation.
+        credentialRequirement:
+          type: string
+          enum:
+            - none
+            - shared
+            - per_user
+        credentialRef:
+          type:
+            - string
+            - 'null'
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        connectivity:
+          oneOf:
+            - $ref: '#/components/schemas/ConnectorConnectivity'
+            - type: 'null'
+          description: Null means never checked at this version, not healthy or zero.
+    ConnectorConnectivity:
+      type: object
+      additionalProperties: false
+      required:
+        - connectorId
+        - version
+        - checkedAt
+        - result
+        - reason
+        - tools
+      properties:
+        connectorId:
+          type: string
+        version:
+          $ref: '#/components/schemas/ConnectorVersion'
+        checkedAt:
+          type: string
+          format: date-time
+        result:
+          type: string
+          enum:
+            - available
+            - unavailable
+            - unsupported
+        reason:
+          type:
+            - string
+            - 'null'
+          maxLength: 1000
+          description: Sanitized operator explanation; no upstream headers, bodies or secret-bearing URLs.
+        tools:
+          type: array
+          maxItems: 1000
+          items:
+            $ref: '#/components/schemas/ConnectorTool'
+          description: Bounded native discovery metadata, not credentials or tool execution results.
+    ConnectorConnectivityCheck:
+      description: Server-owned operation. Only completed contains a discovery result; available with an empty tools list means a confirmed empty catalog, whereas null means no completed observation. failureCode is a stable safe classification, never provider prose. Terminal operations do not restart. The result connectorId/version must equal this operation's connectorId/version, and checkedAt must be within its execution window. All timestamps are server-generated UTC; createdAt <= updatedAt and createdAt < deadlineAt <= createdAt + 120 seconds. An operation can fail for dependency loss even before its deadline. No authorization grant.
+      unevaluatedProperties: false
+      allOf:
+        - $ref: '#/components/schemas/ConnectorCheckIdentity'
+        - oneOf:
+            - $ref: '#/components/schemas/ConnectorCheckPending'
+            - $ref: '#/components/schemas/ConnectorCheckCompleted'
+            - $ref: '#/components/schemas/ConnectorCheckSuperseded'
+            - $ref: '#/components/schemas/ConnectorCheckCancelled'
+            - $ref: '#/components/schemas/ConnectorCheckFailed'
+    ConnectorTool:
+      type: object
+      additionalProperties: false
+      required:
+        - name
+        - description
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+        description:
+          type: string
+          maxLength: 2000
+    ConnectorPage:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+        - nextCursor
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/Connector'
+        nextCursor:
+          type:
+            - string
+            - 'null'
+    ConnectorImpact:
+      type: object
+      additionalProperties: false
+      required:
+        - connectorId
+        - version
+        - hasReferences
+        - items
+        - nextCursor
+      properties:
+        connectorId:
+          type: string
+        version:
+          $ref: '#/components/schemas/ConnectorVersion'
+        hasReferences:
+          type: boolean
+        items:
+          type: array
+          maxItems: 100
+          items:
+            type: object
+            additionalProperties: false
+            required:
+              - kind
+              - id
+              - displayName
+            properties:
+              kind:
+                type: string
+                enum:
+                  - role_binding
+                  - employee_binding
+                  - companion_binding
+                  - preference
+                  - policy
+              id:
+                type: string
+                minLength: 1
+                maxLength: 200
+              displayName:
+                type: string
+                minLength: 1
+                maxLength: 200
+        nextCursor:
+          type:
+            - string
+            - 'null'
+    ConnectorInventoryStatus:
+      type: object
+      additionalProperties: false
+      required:
+        - namespace
+        - observed
+        - fresh
+        - reason
+      description: Lease state for the consumer namespace. `sourcesFresh` and `currentHash` appear only when an authority record exists. `currentHash` is null while any observed source lease has expired, because the current inventory cannot be computed; that is reported as `stale_sources`, never as a fabricated digest.
+      properties:
+        namespace:
+          type: string
+        observed:
+          type: boolean
+        fresh:
+          type: boolean
+        reason:
+          type: string
+          enum:
+            - fresh
+            - missing
+            - expired
+            - superseded
+            - stale_sources
+        version:
+          type: integer
+          minimum: 1
+        sourceHash:
+          type: string
+        sourcesFresh:
+          type: boolean
+        currentHash:
+          type:
+            - string
+            - 'null'
+        observedAt:
+          type: string
+          format: date-time
+        validUntil:
+          type: string
+          format: date-time
+    PersonalMCPRuleWrite:
+      type: object
+      additionalProperties: false
+      required:
+        - matchType
+        - matchValue
+        - reason
+      properties:
+        matchType:
+          type: string
+          enum:
+            - domain
+            - url_prefix
+        matchValue:
+          type: string
+          minLength: 1
+          maxLength: 2000
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 1000
+    PersonalMCPRule:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - matchType
+        - matchValue
+        - reason
+        - enabled
+        - createdBy
+        - createdAt
+        - updatedAt
+      properties:
+        id:
+          type: string
+          minLength: 1
+          maxLength: 200
+        matchType:
+          type: string
+          enum:
+            - domain
+            - url_prefix
+        matchValue:
+          type: string
+        reason:
+          type: string
+        enabled:
+          type: boolean
+        createdBy:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    PersonalMCPRuleList:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/PersonalMCPRule'
+    UserPersonalConnectorWrite:
+      type: object
+      additionalProperties: false
+      required:
+        - name
+        - transport
+        - url
+        - revision
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+        description:
+          type: string
+          maxLength: 2000
+        transport:
+          type: string
+          enum:
+            - streamable_http
+            - sse
+        url:
+          $ref: '#/components/schemas/ConnectorSourceUrl'
+        revision:
+          type: string
+          minLength: 1
+          maxLength: 200
+    PersonalConnectorRecord:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - version
+        - name
+        - description
+        - maintainerUserId
+        - enabled
+        - source
+        - authMode
+        - headerName
+        - credentialRequirement
+        - credentialRef
+        - connectivity
+        - createdAt
+        - updatedAt
+      properties:
+        id:
+          type: string
+          minLength: 1
+          maxLength: 200
+        version:
+          $ref: '#/components/schemas/ConnectorVersion'
+        name:
+          type: string
+        description:
+          type: string
+        maintainerUserId:
+          type: string
+        enabled:
+          type: boolean
+        source:
+          $ref: '#/components/schemas/ConnectorSource'
+        authMode:
+          type: string
+          enum:
+            - none
+            - bearer
+            - header
+        headerName:
+          type:
+            - string
+            - 'null'
+        credentialRequirement:
+          type: string
+          enum:
+            - per_user
+        credentialRef:
+          type:
+            - string
+            - 'null'
+        assetId:
+          type: string
+          readOnly: true
+        assetType:
+          type: string
+          readOnly: true
+        connectivity:
+          oneOf:
+            - $ref: '#/components/schemas/ConnectorConnectivity'
+            - type: 'null'
+        runtimeLastIsolatedAt:
+          type: string
+          format: date-time
+        runtimeLastError:
+          type: string
+        runtimeIsolated:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    PersonalConnectorList:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/PersonalConnectorRecord'
+    Problem:
+      type: object
+      required:
+        - type
+        - title
+        - status
+        - code
+      properties:
+        type:
+          type: string
+          format: uri
+        title:
+          type: string
+        status:
+          type: integer
+          minimum: 400
+          maximum: 599
+        detail:
+          type: string
+        code:
+          type: string
+        requestId:
+          type: string
+    ConnectorSourceUrl:
+      type: string
+      format: uri
+      maxLength: 2000
+      pattern: ^https?://[^/?#@]+(/[^?#]*)?$
+      description: HTTP(S) URL without userinfo/query/fragment; runtime URL parsing and outbound/DNS/IP validation are also mandatory. HTTP is permitted only by explicit deployment outbound policy, never implicitly by this schema.
+    RemoteMcpSource:
+      type: object
+      additionalProperties: false
+      required:
+        - kind
+        - transport
+        - url
+        - revision
+      properties:
+        kind:
+          type: string
+          const: mcp
+        transport:
+          type: string
+          enum:
+            - streamable_http
+            - sse
+        url:
+          $ref: '#/components/schemas/ConnectorSourceUrl'
+        revision:
+          type: string
+          minLength: 1
+          maxLength: 200
+    IsolatedMcpSource:
+      type: object
+      additionalProperties: false
+      required:
+        - kind
+        - transport
+        - runtimeRef
+        - revision
+      properties:
+        kind:
+          type: string
+          const: mcp
+        transport:
+          type: string
+          const: isolated_stdio
+        runtimeRef:
+          type: string
+          minLength: 1
+          maxLength: 200
+          description: Server-owned, deployment-scoped approved ToolHive runtime reference. No executable, args, env or arbitrary namespace/name fields. It runs outside employee Pods and the shared gateway host. Registration does not authorize creating an arbitrary workload.
+        revision:
+          type: string
+          minLength: 1
+          maxLength: 200
+    OpenApiSource:
+      type: object
+      additionalProperties: false
+      required:
+        - kind
+        - documentUrl
+        - revision
+      properties:
+        kind:
+          type: string
+          const: openapi
+        documentUrl:
+          $ref: '#/components/schemas/ConnectorSourceUrl'
+        revision:
+          type: string
+          minLength: 1
+          maxLength: 200
+    SkillConnectorSource:
+      type: object
+      additionalProperties: false
+      required:
+        - kind
+        - skillId
+        - version
+      properties:
+        kind:
+          type: string
+          const: skill
+        skillId:
+          type: string
+          minLength: 1
+          maxLength: 200
+        version:
+          type: string
+          minLength: 1
+          maxLength: 200
+    ConnectorSource:
+      description: Enterprise source metadata, never an executable command or inline secret. URL credentials (userinfo, query or fragment), credential headers and caller-chosen gateway URLs are rejected. The service validates ownership of all references. Remote access is subject to reviewed outbound policy; no implicit access to private networks, metadata services or workspaces. mcp/openapi revisions are operator labels, not verified integrity hashes. Skill versions reference existing published packages, not copied archives.
+      oneOf:
+        - $ref: '#/components/schemas/RemoteMcpSource'
+        - $ref: '#/components/schemas/IsolatedMcpSource'
+        - $ref: '#/components/schemas/OpenApiSource'
+        - $ref: '#/components/schemas/SkillConnectorSource'
+    ConnectorCheckIdentity:
+      type: object
+      required:
+        - id
+        - connectorId
+        - version
+        - createdAt
+        - updatedAt
+        - deadlineAt
+      properties:
+        id:
+          type: string
+          minLength: 1
+          maxLength: 200
+        connectorId:
+          type: string
+          minLength: 1
+          maxLength: 200
+        version:
+          $ref: '#/components/schemas/ConnectorVersion'
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        deadlineAt:
+          type: string
+          format: date-time
+    ConnectorCheckPending:
+      type: object
+      required:
+        - state
+        - result
+        - failureCode
+      properties:
+        state:
+          type: string
+          enum:
+            - pending
+            - running
+        result:
+          type: 'null'
+        failureCode:
+          type: 'null'
+    ConnectorCheckCompleted:
+      type: object
+      required:
+        - state
+        - result
+        - failureCode
+      properties:
+        state:
+          type: string
+          const: completed
+        result:
+          $ref: '#/components/schemas/ConnectorConnectivity'
+        failureCode:
+          type: 'null'
+    ConnectorCheckSuperseded:
+      type: object
+      required:
+        - state
+        - result
+        - failureCode
+      properties:
+        state:
+          type: string
+          const: superseded
+        result:
+          type: 'null'
+        failureCode:
+          type: string
+          const: CONNECTOR_CHANGED
+    ConnectorCheckCancelled:
+      type: object
+      required:
+        - state
+        - result
+        - failureCode
+      properties:
+        state:
+          type: string
+          const: cancelled
+        result:
+          type: 'null'
+        failureCode:
+          type: string
+          const: AUTHORIZATION_CHANGED
+    ConnectorCheckFailed:
+      type: object
+      required:
+        - state
+        - result
+        - failureCode
+      properties:
+        state:
+          type: string
+          const: failed
+        result:
+          type: 'null'
+        failureCode:
+          type: string
+          enum:
+            - DEPENDENCY_UNAVAILABLE
+            - DEADLINE_EXCEEDED

@@ -41,6 +41,7 @@ import type {
   LicenseImportRequest,
   LicensePage,
   LicenseRevocation,
+  CurrentLicense,
   Query,
   TelemetrySearchFilters,
   TelemetryEventPage,
@@ -251,6 +252,10 @@ export class AepClient extends AepConnectorClient {
 
   listLicenses(filters: Query = {}): Promise<LicensePage> {
     return this.send({method: HttpMethod.Get, path: `/aep/v1/admin/licenses?${query(filters)}`});
+  }
+
+  getCurrentLicense(): Promise<CurrentLicense> {
+    return this.send({method: HttpMethod.Get, path: '/aep/v1/admin/licenses/current'});
   }
 
   getLicense(licenseId: string): Promise<License> {

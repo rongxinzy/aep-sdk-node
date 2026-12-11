@@ -1,0 +1,420 @@
+openapi: 3.1.0
+info:
+  title: AEP session-bound delegations
+  version: 1.0.0
+  description: Online dual-identity single-hop delegation. No automatic retry or identity fallback.
+  license:
+    name: Apache 2.0
+    identifier: Apache-2.0
+servers:
+  - url: https://enterprise.example.com
+security:
+  - AccessBearer: []
+paths:
+  /aep/v1/user/delegations/target-binding:
+    get:
+      operationId: readDelegationTargetBinding
+      summary: Read the live authoritative target binding
+      description: Native live human or agent session with both agents.invoke and the exact target capability. Read only; no runtime registration or data-plane credential distribution.
+      parameters:
+        - in: header
+          name: X-AEP-Protocol-Version
+          required: true
+          schema:
+            type: string
+            const: '1.0'
+        - in: query
+          name: target_id
+          required: true
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 256
+      responses:
+        '200':
+          description: Same leased binding used by transactional delegation admission; not cacheable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DelegationTargetBinding'
+        '401':
+          description: Native access credential required.
+        '403':
+          description: Target, live source, online session or capability unavailable.
+        '503':
+          description: Authority unavailable; fail closed.
+  /aep/v1/user/delegations/issue:
+    post:
+      operationId: issueDelegation
+      summary: issueDelegation
+      description: Requires separately verified human and agent sessions.
+      security:
+        - AccessBearer: []
+          AgentBearer: []
+      parameters:
+        - in: header
+          name: X-AEP-Protocol-Version
+          required: true
+          schema:
+            type: string
+            const: '1.0'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DelegationInput'
+      responses:
+        '200':
+          description: Verified operation result
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IssuedDelegation'
+        '400':
+          description: Malformed strict input; no credential or proof details.
+        '401':
+          description: Missing or malformed credential; no credential or proof details.
+        '403':
+          description: Unavailable or denied delegation; no credential or proof details.
+        '503':
+          description: Service unavailable; no credential or proof details.
+  /aep/v1/user/delegations/validate-and-consume:
+    post:
+      operationId: validateAndConsumeDelegation
+      summary: validateAndConsumeDelegation
+      description: Requires a current agent session and online authorization.
+      security:
+        - AccessBearer: []
+      parameters:
+        - in: header
+          name: X-AEP-Protocol-Version
+          required: true
+          schema:
+            type: string
+            const: '1.0'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConsumeDelegationInput'
+      responses:
+        '200':
+          description: Verified operation result
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConsumeDelegationResult'
+        '400':
+          description: Malformed strict input; no credential or proof details.
+        '401':
+          description: Missing or malformed credential; no credential or proof details.
+        '403':
+          description: Unavailable or denied delegation; no credential or proof details.
+        '503':
+          description: Service unavailable; no credential or proof details.
+  /aep/v1/user/delegations/state:
+    post:
+      operationId: checkDelegationState
+      summary: checkDelegationState
+      description: Requires a current agent session and online authorization.
+      security:
+        - AccessBearer: []
+      parameters:
+        - in: header
+          name: X-AEP-Protocol-Version
+          required: true
+          schema:
+            type: string
+            const: '1.0'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DelegationStateInput'
+      responses:
+        '200':
+          description: Verified operation result
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidatedDelegationContext'
+        '400':
+          description: Malformed strict input; no credential or proof details.
+        '401':
+          description: Missing or malformed credential; no credential or proof details.
+        '403':
+          description: Unavailable or denied delegation; no credential or proof details.
+        '503':
+          description: Service unavailable; no credential or proof details.
+  /aep/v1/user/delegations/root-close:
+    post:
+      operationId: closeDelegationRoot
+      summary: closeDelegationRoot
+      description: Human ownership and explicit idempotent close.
+      security:
+        - AccessBearer: []
+      parameters:
+        - in: header
+          name: X-AEP-Protocol-Version
+          required: true
+          schema:
+            type: string
+            const: '1.0'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CloseDelegationRootInput'
+      responses:
+        '200':
+          description: Verified operation result
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClosedDelegationRoot'
+        '400':
+          description: Malformed strict input; no credential or proof details.
+        '401':
+          description: Missing or malformed credential; no credential or proof details.
+        '403':
+          description: Unavailable or denied delegation; no credential or proof details.
+        '503':
+          description: Service unavailable; no credential or proof details.
+components:
+  securitySchemes:
+    AccessBearer:
+      type: http
+      scheme: bearer
+      bearerFormat: AEP session access JWT
+    AgentBearer:
+      type: apiKey
+      in: header
+      name: X-AEP-Agent-Authorization
+      description: Exactly one Bearer agent access token; not a list and not human impersonation.
+  schemas:
+    DelegationInput:
+      type: object
+      additionalProperties: false
+      required:
+        - method
+        - target_id
+        - target_generation
+        - root_request_id
+        - task_nonce
+        - text
+      properties:
+        method:
+          type: string
+          enum:
+            - message/send
+            - message/stream
+        target_id:
+          type: string
+          minLength: 1
+          maxLength: 256
+        target_generation:
+          type: string
+          minLength: 1
+          maxLength: 256
+        root_request_id:
+          type: string
+          minLength: 1
+          maxLength: 256
+        task_nonce:
+          type: string
+          minLength: 1
+          maxLength: 256
+        text:
+          type: string
+          minLength: 1
+          maxLength: 65536
+          description: Also limited to 65536 UTF-8 bytes. No normalization.
+    ConsumeDelegationInput:
+      type: object
+      additionalProperties: false
+      required:
+        - request
+        - proof
+        - operation_id
+      properties:
+        request:
+          $ref: '#/components/schemas/DelegationInput'
+        proof:
+          type: string
+          minLength: 1
+          maxLength: 16384
+          writeOnly: true
+        operation_id:
+          type: string
+          minLength: 1
+          maxLength: 256
+    DelegationStateInput:
+      type: object
+      additionalProperties: false
+      required:
+        - grant_id
+        - operation_id
+      properties:
+        grant_id:
+          type: string
+          minLength: 1
+        operation_id:
+          type: string
+          minLength: 1
+          maxLength: 256
+    IssuedDelegation:
+      type: object
+      additionalProperties: false
+      required:
+        - grant_id
+        - proof
+      properties:
+        grant_id:
+          type: string
+        proof:
+          type: string
+          maxLength: 16384
+          description: Sensitive admission proof returned once; never log or persist in task output.
+    ValidatedDelegationContext:
+      type: object
+      additionalProperties: false
+      required:
+        - schema_version
+        - deployment_id
+        - human_id
+        - human_session_id
+        - caller_id
+        - caller_session_id
+        - target_id
+        - target_generation
+        - audience
+        - grant_id
+        - root_request_id
+        - task_nonce
+        - request_digest
+        - method
+        - operation_id
+        - lease_expires_at
+      properties:
+        schema_version:
+          type: integer
+          const: 1
+        deployment_id:
+          type: string
+        human_id:
+          type: string
+        human_session_id:
+          type: string
+        caller_id:
+          type: string
+        caller_session_id:
+          type: string
+        target_id:
+          type: string
+        target_generation:
+          type: string
+        audience:
+          type: string
+        grant_id:
+          type: string
+        root_request_id:
+          type: string
+        task_nonce:
+          type: string
+        request_digest:
+          type: string
+          pattern: ^[0-9a-f]{64}$
+        method:
+          type: string
+          enum:
+            - message/send
+            - message/stream
+        operation_id:
+          type: string
+        lease_expires_at:
+          type: string
+          format: date-time
+    ConsumeDelegationResult:
+      type: object
+      additionalProperties: false
+      required:
+        - execute
+        - context
+      properties:
+        execute:
+          type: boolean
+          description: True only for the unique atomic claim winner. Never true for a retry.
+        context:
+          $ref: '#/components/schemas/ValidatedDelegationContext'
+    CloseDelegationRootInput:
+      type: object
+      additionalProperties: false
+      required:
+        - root_request_id
+        - operation_id
+      properties:
+        root_request_id:
+          type: string
+          minLength: 1
+          maxLength: 256
+        operation_id:
+          type: string
+          minLength: 1
+          maxLength: 256
+    ClosedDelegationRoot:
+      type: object
+      additionalProperties: false
+      required:
+        - closed
+      properties:
+        closed:
+          type: boolean
+          const: true
+    DelegationTargetBinding:
+      type: object
+      additionalProperties: false
+      required:
+        - deployment_id
+        - target_id
+        - target_generation
+        - audience
+        - namespace
+        - workspace_uid
+        - permission_id
+        - revision
+      properties:
+        deployment_id:
+          type: string
+          minLength: 1
+          maxLength: 256
+        target_id:
+          type: string
+          minLength: 1
+          maxLength: 256
+        target_generation:
+          type: string
+          minLength: 1
+          maxLength: 256
+        audience:
+          type: string
+          minLength: 1
+          maxLength: 256
+        namespace:
+          type: string
+          minLength: 1
+          maxLength: 256
+        workspace_uid:
+          type: string
+          minLength: 1
+          maxLength: 256
+        permission_id:
+          type: string
+          minLength: 1
+          maxLength: 256
+        revision:
+          type: integer
+          minimum: 1

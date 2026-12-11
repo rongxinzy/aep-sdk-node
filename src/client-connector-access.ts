@@ -9,6 +9,7 @@ import type {
   EffectiveConnector, EffectiveConnectorPage, EffectiveConnectorQuery,
   PersonalConnectorAuthorization, PersonalConnectorAuthorizationStart, PersonalConnectorAuthorizationComplete,
   GitLabEventAccess, GitLabEventAccessRequest,
+  RetryBlockedConnectorAccessRequest, RetryBlockedConnectorAccessResponse,
 } from './connector-access-types.js';
 
 const policyPath = '/aep/v1/admin/connector-policies';
@@ -44,6 +45,19 @@ export class AepConnectorAccessClient extends AepResourceClient {
 
   getConnectorToolOperation(consumerId: string, operationId: string): Promise<ConnectorToolOperation> {
     return this.send({method: HttpMethod.Get, path: `${consumerPath}/${id(consumerId)}/tool-operations/${id(operationId)}`});
+  }
+
+  retryBlockedConnectorAccess(
+    operationId: string,
+    consumerId: string,
+    input: RetryBlockedConnectorAccessRequest,
+  ): Promise<RetryBlockedConnectorAccessResponse> {
+    return this.send({
+      method: HttpMethod.Post,
+      path: `/aep/v1/admin/connector-access-targets/${id(operationId)}/${id(consumerId)}/retry`,
+      body: asJson(input),
+      retry: false,
+    });
   }
 
   listConnectorPolicies(filters: ConnectorPolicyFilters = {}): Promise<ConnectorPolicyPage> {

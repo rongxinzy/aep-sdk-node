@@ -1,0 +1,2388 @@
+openapi: 3.1.0
+info:
+  title: AEP Agent Control API
+  version: 1.0.0
+  description: Agent-facing control protocol. Served by the aep-agent-control process in split deployments; the all-in-one control-service mounts the identical routes, so clients may treat this surface and the enterprise API as one base URL until service metadata advertises agentControl.baseUrl.
+servers:
+  - url: /
+tags:
+  - name: Service
+  - name: Authentication
+  - name: User Runtime
+  - name: User Control Events
+paths:
+  /aep/v1/user/delegations/target-binding:
+    get:
+      operationId: readDelegationTargetBinding
+      summary: Read the live authoritative target binding
+      description: Native live human or agent session with both agents.invoke and the exact target capability. Read only; no runtime registration or data-plane credential distribution.
+      parameters:
+        - in: header
+          name: X-AEP-Protocol-Version
+          required: true
+          schema:
+            type: string
+            const: '1.0'
+        - in: query
+          name: target_id
+          required: true
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 256
+      responses:
+        '200':
+          description: Same leased binding used by transactional delegation admission; not cacheable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DelegationTargetBinding'
+        '401':
+          description: Native access credential required.
+        '403':
+          description: Target, live source, online session or capability unavailable.
+        '503':
+          description: Authority unavailable; fail closed.
+  /aep/v1/user/delegations/issue:
+    post:
+      operationId: issueDelegation
+      summary: issueDelegation
+      description: Requires separately verified human and agent sessions.
+      security:
+        - AccessBearer: []
+          AgentBearer: []
+      parameters:
+        - in: header
+          name: X-AEP-Protocol-Version
+          required: true
+          schema:
+            type: string
+            const: '1.0'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DelegationInput'
+      responses:
+        '200':
+          description: Verified operation result
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IssuedDelegation'
+        '400':
+          description: Malformed strict input; no credential or proof details.
+        '401':
+          description: Missing or malformed credential; no credential or proof details.
+        '403':
+          description: Unavailable or denied delegation; no credential or proof details.
+        '503':
+          description: Service unavailable; no credential or proof details.
+  /aep/v1/user/delegations/validate-and-consume:
+    post:
+      operationId: validateAndConsumeDelegation
+      summary: validateAndConsumeDelegation
+      description: Requires a current agent session and online authorization.
+      security:
+        - AccessBearer: []
+      parameters:
+        - in: header
+          name: X-AEP-Protocol-Version
+          required: true
+          schema:
+            type: string
+            const: '1.0'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConsumeDelegationInput'
+      responses:
+        '200':
+          description: Verified operation result
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConsumeDelegationResult'
+        '400':
+          description: Malformed strict input; no credential or proof details.
+        '401':
+          description: Missing or malformed credential; no credential or proof details.
+        '403':
+          description: Unavailable or denied delegation; no credential or proof details.
+        '503':
+          description: Service unavailable; no credential or proof details.
+  /aep/v1/user/delegations/state:
+    post:
+      operationId: checkDelegationState
+      summary: checkDelegationState
+      description: Requires a current agent session and online authorization.
+      security:
+        - AccessBearer: []
+      parameters:
+        - in: header
+          name: X-AEP-Protocol-Version
+          required: true
+          schema:
+            type: string
+            const: '1.0'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DelegationStateInput'
+      responses:
+        '200':
+          description: Verified operation result
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidatedDelegationContext'
+        '400':
+          description: Malformed strict input; no credential or proof details.
+        '401':
+          description: Missing or malformed credential; no credential or proof details.
+        '403':
+          description: Unavailable or denied delegation; no credential or proof details.
+        '503':
+          description: Service unavailable; no credential or proof details.
+  /aep/v1/user/delegations/root-close:
+    post:
+      operationId: closeDelegationRoot
+      summary: closeDelegationRoot
+      description: Human ownership and explicit idempotent close.
+      security:
+        - AccessBearer: []
+      parameters:
+        - in: header
+          name: X-AEP-Protocol-Version
+          required: true
+          schema:
+            type: string
+            const: '1.0'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CloseDelegationRootInput'
+      responses:
+        '200':
+          description: Verified operation result
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClosedDelegationRoot'
+        '400':
+          description: Malformed strict input; no credential or proof details.
+        '401':
+          description: Missing or malformed credential; no credential or proof details.
+        '403':
+          description: Unavailable or denied delegation; no credential or proof details.
+        '503':
+          description: Service unavailable; no credential or proof details.
+  /.well-known/jwks.json:
+    get:
+      tags:
+        - Service
+      operationId: getJsonWebKeySet
+      security: []
+      responses:
+        '200':
+          description: Public keys used to validate AEP and model access tokens
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JsonWebKeySet'
+  /aep/v1/metadata:
+    get:
+      tags:
+        - Service
+      operationId: getMetadata
+      security: []
+      responses:
+        '200':
+          description: M0 service metadata and implemented capabilities
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ServiceMetadata'
+  /aep/v1/auth/methods:
+    get:
+      tags:
+        - Authentication
+      operationId: getAuthenticationMethods
+      security: []
+      parameters:
+        - name: deploymentHint
+          in: query
+          required: false
+          schema:
+            type: string
+            minLength: 1
+      responses:
+        '200':
+          description: Available authentication methods
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthenticationMethods'
+        '404':
+          $ref: '#/components/responses/Problem'
+  /aep/v1/auth/password/login:
+    post:
+      tags:
+        - Authentication
+      operationId: loginWithPassword
+      description: Authenticates an administrator-provisioned ZhiYuan platform account. HTTP and HTTPS are valid in development and production. HTTPS is strongly recommended outside a trusted private network because plain HTTP exposes credentials and bearer tokens in transit.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PasswordLoginRequest'
+      responses:
+        '200':
+          $ref: '#/components/responses/TokenResponse'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '429':
+          $ref: '#/components/responses/Problem'
+  /aep/v1/auth/password/change:
+    post:
+      tags:
+        - Authentication
+      operationId: changePassword
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PasswordChangeRequest'
+      responses:
+        '200':
+          description: Rotated AEP session
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenResponse'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Problem'
+  /aep/v1/auth/federated/start:
+    post:
+      tags:
+        - Authentication
+      operationId: startFederatedLogin
+      description: Starts a system-browser login through a customer OIDC provider or another server-side identity adapter.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FederatedLoginStartRequest'
+      responses:
+        '200':
+          description: Federated login transaction
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FederatedLoginStartResponse'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+  /aep/v1/auth/exchange:
+    post:
+      tags:
+        - Authentication
+      operationId: exchangeFederatedAuthorizationCode
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FederatedExchangeRequest'
+      responses:
+        '200':
+          $ref: '#/components/responses/TokenResponse'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Problem'
+  /aep/v1/auth/refresh:
+    post:
+      tags:
+        - Authentication
+      operationId: refreshAuthenticationSession
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RefreshRequest'
+      responses:
+        '200':
+          $ref: '#/components/responses/TokenResponse'
+        '401':
+          $ref: '#/components/responses/Problem'
+  /aep/v1/auth/logout:
+    post:
+      tags:
+        - Authentication
+      operationId: logoutAuthenticationSession
+      security:
+        - aepBearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LogoutRequest'
+      responses:
+        '204':
+          description: Session revoked
+        '401':
+          $ref: '#/components/responses/Problem'
+  /aep/v1/user/activation:
+    post:
+      tags:
+        - Authentication
+      operationId: activateDeploymentLicense
+      description: Exchanges the authenticated deployment session for a short-lived entitlement token bound to the authenticated user and session. The Control Service verifies its own registered vendor-signed License at startup and never receives License material from the client.
+      security:
+        - aepBearerAuth: []
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LicenseActivationRequest'
+      responses:
+        '200':
+          description: Deployment entitlement token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EntitlementTokenResponse'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/Problem'
+  /aep/v1/user/me:
+    get:
+      tags:
+        - User Runtime
+      operationId: getCurrentIdentity
+      responses:
+        '200':
+          description: Current identity
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CurrentIdentity'
+        '401':
+          $ref: '#/components/responses/Problem-2'
+  /aep/v1/user/entitlements:
+    get:
+      tags:
+        - User Runtime
+      operationId: getUserEntitlements
+      description: Returns the deployment's effective license status, enabled enterprise module map, capacity limits, and live seat/session/digital-employee usage.
+      responses:
+        '200':
+          description: Effective deployment license entitlements and live usage
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserEntitlements'
+        '401':
+          $ref: '#/components/responses/Problem-2'
+        '500':
+          $ref: '#/components/responses/Problem-2'
+  /aep/v1/user/profile:
+    get:
+      tags:
+        - User Runtime
+      operationId: getOwnUserProfile
+      responses:
+        '200':
+          description: Current user customizable profile
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserProfile'
+        '401':
+          $ref: '#/components/responses/Problem-2'
+    patch:
+      tags:
+        - User Runtime
+      operationId: updateOwnUserProfile
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserProfileUpdateRequest'
+      responses:
+        '200':
+          description: Updated user profile
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserProfile'
+        '400':
+          $ref: '#/components/responses/Problem-2'
+        '401':
+          $ref: '#/components/responses/Problem-2'
+  /aep/v1/user/profiles:
+    get:
+      tags:
+        - User Runtime
+      operationId: listUserProfiles
+      parameters:
+        - name: ids
+          in: query
+          required: false
+          description: Comma-separated user IDs (up to 100) within the caller deployment.
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Batch map of user profiles keyed by userId
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserProfileBatchResponse'
+        '400':
+          $ref: '#/components/responses/Problem-2'
+        '401':
+          $ref: '#/components/responses/Problem-2'
+  /aep/v1/user/models:
+    get:
+      tags:
+        - User Runtime
+      operationId: listUserModels
+      responses:
+        '200':
+          description: Visible model catalog
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserModelList'
+  /aep/v1/user/credentials:
+    get:
+      tags:
+        - User Runtime
+      operationId: listUserCredentials
+      responses:
+        '200':
+          description: Assigned credential metadata
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CredentialList'
+  /aep/v1/user/credentials/{credentialId}/resolve:
+    post:
+      tags:
+        - User Runtime
+      operationId: resolveUserCredential
+      parameters:
+        - $ref: '#/components/parameters/CredentialId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ResolveCredentialRequest'
+      responses:
+        '200':
+          description: Secret material; do not cache
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResolvedCredential'
+        '403':
+          $ref: '#/components/responses/Problem-2'
+        '404':
+          $ref: '#/components/responses/Problem-2'
+  /aep/v1/user/heartbeat:
+    post:
+      tags:
+        - User Control Events
+      operationId: reportUserHeartbeat
+      parameters:
+        - $ref: '#/components/parameters/AepProtocolVersion'
+        - $ref: '#/components/parameters/RequestId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HeartbeatRequest'
+      responses:
+        '200':
+          description: Liveness accepted and discovery metadata returned
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HeartbeatResponse'
+        '400':
+          $ref: '#/components/responses/Problem-2'
+        '401':
+          $ref: '#/components/responses/Problem-2'
+  /aep/v1/user/control-events:
+    get:
+      tags:
+        - User Control Events
+      operationId: listUserControlEvents
+      description: Reading does not consume an event. Unacknowledged deliveries may be returned again.
+      parameters:
+        - $ref: '#/components/parameters/AepProtocolVersion'
+        - $ref: '#/components/parameters/RequestId'
+        - name: afterCursor
+          in: query
+          description: |
+            Delivery cursor to resume after: pass the `nextCursor` of the previous
+            page. This is not the watermark — the watermark reports progress, and
+            passing it would skip deliveries with a smaller cursor that are still
+            pending.
+          schema:
+            type:
+              - string
+              - 'null'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Applicable unacknowledged control events
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ControlEventPage'
+        '401':
+          $ref: '#/components/responses/Problem-2'
+  /aep/v1/user/control-events/{deliveryId}/acknowledge:
+    post:
+      tags:
+        - User Control Events
+      operationId: acknowledgeControlEvent
+      description: Call only after the delivery is committed to the durable local inbox.
+      parameters:
+        - $ref: '#/components/parameters/DeliveryId'
+        - $ref: '#/components/parameters/AepProtocolVersion'
+        - $ref: '#/components/parameters/RequestId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AcknowledgeRequest'
+      responses:
+        '204':
+          description: Durable receipt recorded
+        '404':
+          $ref: '#/components/responses/Problem-2'
+        '409':
+          $ref: '#/components/responses/Problem-2'
+  /aep/v1/user/control-events/{deliveryId}/result:
+    post:
+      tags:
+        - User Control Events
+      operationId: reportControlEventResult
+      parameters:
+        - $ref: '#/components/parameters/DeliveryId'
+        - $ref: '#/components/parameters/AepProtocolVersion'
+        - $ref: '#/components/parameters/RequestId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ControlEventResult'
+      responses:
+        '204':
+          description: Execution state recorded
+        '404':
+          $ref: '#/components/responses/Problem-2'
+        '409':
+          $ref: '#/components/responses/Problem-2'
+  /aep/v1/user/skills/manifest:
+    get:
+      tags:
+        - User Runtime
+      operationId: getSkillManifest
+      parameters:
+        - name: If-None-Match
+          in: header
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Complete desired Skill manifest
+          headers:
+            ETag:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SkillManifest'
+        '304':
+          description: Manifest unchanged
+        '401':
+          $ref: '#/components/responses/Problem-2'
+  /aep/v1/user/skills/{skillId}/versions/{version}/package:
+    get:
+      tags:
+        - User Runtime
+      operationId: downloadSkillPackage
+      parameters:
+        - $ref: '#/components/parameters/SkillId'
+        - $ref: '#/components/parameters/Version'
+      responses:
+        '200':
+          description: Skill ZIP package
+          content:
+            application/zip:
+              schema:
+                type: string
+                format: binary
+        '400':
+          $ref: '#/components/responses/Problem-2'
+        '403':
+          $ref: '#/components/responses/Problem-2'
+        '404':
+          $ref: '#/components/responses/Problem-2'
+        '410':
+          $ref: '#/components/responses/Problem-2'
+        '503':
+          $ref: '#/components/responses/Problem-2'
+  /aep/v1/user/skills/sync-results:
+    post:
+      tags:
+        - User Runtime
+      operationId: reportSkillSyncResult
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SkillSyncResult'
+      responses:
+        '202':
+          description: Result accepted
+        '400':
+          $ref: '#/components/responses/Problem-2'
+  /aep/v1/user/events/batch:
+    post:
+      tags:
+        - User Runtime
+      operationId: uploadEventBatch
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EventBatchRequest'
+      responses:
+        '200':
+          description: Per-event result
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EventBatchResponse'
+        '400':
+          $ref: '#/components/responses/Problem-2'
+        '413':
+          $ref: '#/components/responses/Problem-2'
+  /.well-known/openid-configuration:
+    get:
+      tags:
+        - Service
+      operationId: getJwtVerifierConfiguration
+      security: []
+      description: 'A minimal discovery document for JWT verifiers such as Authorino. Requires no bearer or protocol-version header. This is not a complete OpenID Provider configuration and does not advertise OIDC login, authorization, token exchange, UserInfo, or the federated_auth capability. The issuer is the exact configured AEP_ISSUER, never inferred from Host or forwarded headers. The JWKS URL appends /.well-known/jwks.json to that issuer after removing trailing slashes; issuer path prefixes must be routed by the deployment proxy. Query, fragment and userinfo issuer components cannot be published and yield a generic unavailable response. Discovery identifies keys and algorithms, not current authorization: verifiers must still enforce issuer, audience, token_use, time, subject, session, model scope and current account/license/policy state.'
+      responses:
+        '200':
+          description: Public JWT verification metadata; contains no credentials or private key material
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JwtVerifierConfiguration'
+        '503':
+          description: Verification discovery cannot be published for the configured issuer
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem-2'
+components:
+  securitySchemes:
+    AccessBearer:
+      type: http
+      scheme: bearer
+      bearerFormat: AEP session access JWT
+    AgentBearer:
+      type: apiKey
+      in: header
+      name: X-AEP-Agent-Authorization
+      description: Exactly one Bearer agent access token; not a list and not human impersonation.
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    JsonWebKeySet:
+      type: object
+      required:
+        - keys
+      properties:
+        keys:
+          type: array
+          items:
+            type: object
+            required:
+              - kty
+              - kid
+              - use
+              - alg
+              - crv
+              - x
+            properties:
+              kty:
+                type: string
+                const: OKP
+              kid:
+                type: string
+              use:
+                type: string
+                const: sig
+              alg:
+                type: string
+                const: EdDSA
+              crv:
+                type: string
+                const: Ed25519
+              x:
+                type: string
+    DelegationTargetBinding:
+      type: object
+      additionalProperties: false
+      required:
+        - deployment_id
+        - target_id
+        - target_generation
+        - audience
+        - namespace
+        - workspace_uid
+        - permission_id
+        - revision
+      properties:
+        deployment_id:
+          type: string
+          minLength: 1
+          maxLength: 256
+        target_id:
+          type: string
+          minLength: 1
+          maxLength: 256
+        target_generation:
+          type: string
+          minLength: 1
+          maxLength: 256
+        audience:
+          type: string
+          minLength: 1
+          maxLength: 256
+        namespace:
+          type: string
+          minLength: 1
+          maxLength: 256
+        workspace_uid:
+          type: string
+          minLength: 1
+          maxLength: 256
+        permission_id:
+          type: string
+          minLength: 1
+          maxLength: 256
+        revision:
+          type: integer
+          minimum: 1
+    DelegationInput:
+      type: object
+      additionalProperties: false
+      required:
+        - method
+        - target_id
+        - target_generation
+        - root_request_id
+        - task_nonce
+        - text
+      properties:
+        method:
+          type: string
+          enum:
+            - message/send
+            - message/stream
+        target_id:
+          type: string
+          minLength: 1
+          maxLength: 256
+        target_generation:
+          type: string
+          minLength: 1
+          maxLength: 256
+        root_request_id:
+          type: string
+          minLength: 1
+          maxLength: 256
+        task_nonce:
+          type: string
+          minLength: 1
+          maxLength: 256
+        text:
+          type: string
+          minLength: 1
+          maxLength: 65536
+          description: Also limited to 65536 UTF-8 bytes. No normalization.
+    IssuedDelegation:
+      type: object
+      additionalProperties: false
+      required:
+        - grant_id
+        - proof
+      properties:
+        grant_id:
+          type: string
+        proof:
+          type: string
+          maxLength: 16384
+          description: Sensitive admission proof returned once; never log or persist in task output.
+    ConsumeDelegationInput:
+      type: object
+      additionalProperties: false
+      required:
+        - request
+        - proof
+        - operation_id
+      properties:
+        request:
+          $ref: '#/components/schemas/DelegationInput'
+        proof:
+          type: string
+          minLength: 1
+          maxLength: 16384
+          writeOnly: true
+        operation_id:
+          type: string
+          minLength: 1
+          maxLength: 256
+    ValidatedDelegationContext:
+      type: object
+      additionalProperties: false
+      required:
+        - schema_version
+        - deployment_id
+        - human_id
+        - human_session_id
+        - caller_id
+        - caller_session_id
+        - target_id
+        - target_generation
+        - audience
+        - grant_id
+        - root_request_id
+        - task_nonce
+        - request_digest
+        - method
+        - operation_id
+        - lease_expires_at
+      properties:
+        schema_version:
+          type: integer
+          const: 1
+        deployment_id:
+          type: string
+        human_id:
+          type: string
+        human_session_id:
+          type: string
+        caller_id:
+          type: string
+        caller_session_id:
+          type: string
+        target_id:
+          type: string
+        target_generation:
+          type: string
+        audience:
+          type: string
+        grant_id:
+          type: string
+        root_request_id:
+          type: string
+        task_nonce:
+          type: string
+        request_digest:
+          type: string
+          pattern: ^[0-9a-f]{64}$
+        method:
+          type: string
+          enum:
+            - message/send
+            - message/stream
+        operation_id:
+          type: string
+        lease_expires_at:
+          type: string
+          format: date-time
+    ConsumeDelegationResult:
+      type: object
+      additionalProperties: false
+      required:
+        - execute
+        - context
+      properties:
+        execute:
+          type: boolean
+          description: True only for the unique atomic claim winner. Never true for a retry.
+        context:
+          $ref: '#/components/schemas/ValidatedDelegationContext'
+    DelegationStateInput:
+      type: object
+      additionalProperties: false
+      required:
+        - grant_id
+        - operation_id
+      properties:
+        grant_id:
+          type: string
+          minLength: 1
+        operation_id:
+          type: string
+          minLength: 1
+          maxLength: 256
+    CloseDelegationRootInput:
+      type: object
+      additionalProperties: false
+      required:
+        - root_request_id
+        - operation_id
+      properties:
+        root_request_id:
+          type: string
+          minLength: 1
+          maxLength: 256
+        operation_id:
+          type: string
+          minLength: 1
+          maxLength: 256
+    ClosedDelegationRoot:
+      type: object
+      additionalProperties: false
+      required:
+        - closed
+      properties:
+        closed:
+          type: boolean
+          const: true
+    ServiceMetadata:
+      type: object
+      required:
+        - service
+        - supportedProtocolVersions
+        - capabilities
+        - jwksUri
+      properties:
+        service:
+          type: string
+        supportedProtocolVersions:
+          type: array
+          items:
+            type: string
+        deploymentId:
+          type: string
+          minLength: 1
+        deployment:
+          type: object
+          required:
+            - id
+            - name
+          properties:
+            id:
+              type: string
+            name:
+              type: string
+        capabilities:
+          type: array
+          uniqueItems: true
+          items:
+            type: string
+            enum:
+              - password_auth
+              - federated_auth
+              - skills
+              - telemetry
+              - control_events
+              - model_gateway
+              - credentials
+              - mcp
+              - plugins
+        jwksUri:
+          type: string
+          format: uri-reference
+    Deployment:
+      type: object
+      required:
+        - id
+        - name
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+    AuthenticationMethod:
+      type: object
+      required:
+        - id
+        - type
+        - displayName
+      properties:
+        id:
+          type: string
+        type:
+          type: string
+          enum:
+            - password
+            - federated
+        protocol:
+          type:
+            - string
+            - 'null'
+          enum:
+            - oidc
+            - saml
+            - custom
+            - null
+        displayName:
+          type: string
+    AuthenticationMethods:
+      type: object
+      description: Authentication methods enabled for the deployment. The built-in password method has the stable ID zhiyuan-password. Federated methods are optional and MUST NOT be returned unless a production identity adapter is configured.
+      required:
+        - deployment
+        - methods
+      properties:
+        deployment:
+          $ref: '#/components/schemas/Deployment'
+        deploymentId:
+          type: string
+          minLength: 1
+        preferredMethodId:
+          type:
+            - string
+            - 'null'
+          description: The ID of the preferred enabled method. Defaults to zhiyuan-password for the password-only production profile.
+        methods:
+          type: array
+          minItems: 1
+          items:
+            $ref: '#/components/schemas/AuthenticationMethod'
+    Problem:
+      type: object
+      required:
+        - type
+        - title
+        - status
+        - code
+      properties:
+        type:
+          type: string
+          format: uri-reference
+        title:
+          type: string
+        status:
+          type: integer
+          minimum: 400
+          maximum: 599
+        detail:
+          type: string
+        instance:
+          type: string
+          format: uri-reference
+        code:
+          type: string
+        requestId:
+          type: string
+    ClientIdentity:
+      type: object
+      description: Self-reported client software identity recorded on a user session, for example the Admin Console browser or a managed desktop client. These values are administrative hints; they are not verified claims.
+      required:
+        - name
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 64
+          description: Client software name, for example zhiyuan-desktop or zhiyuan-admin-console.
+        version:
+          type: string
+          maxLength: 64
+          description: Client software version.
+        deviceId:
+          type: string
+          maxLength: 128
+          description: Stable installation or device identifier chosen by the client.
+    PasswordLoginRequest:
+      type: object
+      required:
+        - deploymentId
+        - username
+        - password
+      properties:
+        deploymentId:
+          type: string
+          minLength: 1
+        sessionId:
+          type: string
+          minLength: 1
+        username:
+          type: string
+          minLength: 1
+          maxLength: 256
+        password:
+          type: string
+          minLength: 1
+          maxLength: 1024
+          writeOnly: true
+          description: Leading and trailing whitespace is trimmed before verification.
+        client:
+          description: Optional client identity recorded on the issued session. When omitted, the server derives a coarse label from User-Agent.
+          $ref: '#/components/schemas/ClientIdentity'
+    TokenResponse:
+      type: object
+      required:
+        - accessToken
+        - refreshToken
+        - modelAccessToken
+        - tokenType
+        - expiresIn
+        - modelAccessExpiresIn
+        - passwordChangeRequired
+      properties:
+        accessToken:
+          type: string
+          description: Bearer token for AEP management APIs.
+        refreshToken:
+          type: string
+          writeOnly: true
+        modelAccessToken:
+          type: string
+          description: Bearer token with a Model Gateway audience and model grant claims. The gateway validates it locally on each inference request.
+        tokenType:
+          type: string
+          const: Bearer
+        expiresIn:
+          type: integer
+          minimum: 1
+        modelAccessExpiresIn:
+          type: integer
+          minimum: 1
+        deploymentId:
+          type: string
+          minLength: 1
+        sessionId:
+          type: string
+          minLength: 1
+        passwordChangeRequired:
+          type: boolean
+          description: When true, the access session is restricted to current identity, password change, and logout operations. The model token has no model scopes until the password is changed.
+    PasswordChangeRequest:
+      type: object
+      required:
+        - newPassword
+      properties:
+        currentPassword:
+          type: string
+          minLength: 1
+          maxLength: 1024
+          writeOnly: true
+          description: Optional step-up proof. The session bearer already authenticates the change; when currentPassword is provided the server trims leading and trailing whitespace, verifies it, and rejects a mismatch with 401 INVALID_CREDENTIALS; when omitted the session alone authorizes the change.
+        newPassword:
+          type: string
+          minLength: 6
+          maxLength: 1024
+          writeOnly: true
+          description: Must not start or end with whitespace; rejected with PASSWORD_POLICY_VIOLATION otherwise.
+    FederatedLoginStartRequest:
+      type: object
+      required:
+        - deploymentId
+        - methodId
+        - redirectUri
+        - codeChallenge
+      properties:
+        deploymentId:
+          type: string
+          minLength: 1
+        sessionId:
+          type: string
+          minLength: 1
+        methodId:
+          type: string
+          minLength: 1
+        redirectUri:
+          type: string
+          format: uri
+        codeChallenge:
+          type: string
+          minLength: 43
+          maxLength: 128
+        codeChallengeMethod:
+          type: string
+          const: S256
+          default: S256
+    FederatedLoginStartResponse:
+      type: object
+      required:
+        - transactionId
+        - authorizationUrl
+        - state
+        - expiresIn
+      properties:
+        transactionId:
+          type: string
+        authorizationUrl:
+          type: string
+          format: uri
+        state:
+          type: string
+          minLength: 16
+        expiresIn:
+          type: integer
+          minimum: 1
+          maximum: 600
+    FederatedExchangeRequest:
+      type: object
+      required:
+        - transactionId
+        - authorizationCode
+        - redirectUri
+        - codeVerifier
+      properties:
+        transactionId:
+          type: string
+          minLength: 1
+        authorizationCode:
+          type: string
+          minLength: 1
+        redirectUri:
+          type: string
+          format: uri
+        codeVerifier:
+          type: string
+          minLength: 43
+          maxLength: 128
+          writeOnly: true
+    RefreshRequest:
+      type: object
+      required:
+        - refreshToken
+      properties:
+        refreshToken:
+          type: string
+          minLength: 1
+          writeOnly: true
+        sessionId:
+          type: string
+          minLength: 1
+          description: User session identifier.
+    LogoutRequest:
+      type: object
+      required:
+        - refreshToken
+      properties:
+        refreshToken:
+          type: string
+          minLength: 1
+          writeOnly: true
+    LicenseActivationRequest:
+      type: object
+      additionalProperties: false
+      description: Empty activation request. The server-side registered License is used.
+    EntitlementTokenResponse:
+      type: object
+      required:
+        - entitlementToken
+        - tokenType
+        - expiresAt
+        - expiresIn
+        - licenseId
+        - licenseDigest
+        - deploymentId
+        - features
+        - modelScopes
+      properties:
+        entitlementToken:
+          type: string
+          description: Short-lived service-signed token bound to the authenticated deployment, user, and session for runtime checks.
+        tokenType:
+          type: string
+          const: Bearer
+        expiresAt:
+          type: string
+          format: date-time
+        expiresIn:
+          type: integer
+          minimum: 1
+        licenseId:
+          type: string
+        licenseDigest:
+          type: string
+          pattern: ^sha256:[0-9a-f]{64}$
+        deploymentId:
+          type: string
+        features:
+          type: array
+          items:
+            type: string
+        modelScopes:
+          description: Model identifiers authorized for this deployment entitlement.
+          type: array
+          items:
+            type: string
+    UserProfileAvatar:
+      type: object
+      required:
+        - kind
+      properties:
+        kind:
+          type: string
+          enum:
+            - default
+            - preset
+            - upload
+        value:
+          type: string
+          maxLength: 200000
+    UserProfileStatus:
+      type: object
+      properties:
+        emoji:
+          type: string
+          maxLength: 16
+        text:
+          type: string
+          maxLength: 60
+        expiresAt:
+          type:
+            - string
+            - 'null'
+          format: date-time
+    UserProfile:
+      type: object
+      required:
+        - userId
+        - nickname
+        - bio
+        - avatar
+        - status
+      properties:
+        userId:
+          type: string
+        nickname:
+          type: string
+          maxLength: 40
+        bio:
+          type: string
+          maxLength: 200
+        avatar:
+          $ref: '#/components/schemas/UserProfileAvatar'
+        status:
+          oneOf:
+            - $ref: '#/components/schemas/UserProfileStatus'
+            - type: 'null'
+        updatedAt:
+          type: string
+          format: date-time
+    User:
+      type: object
+      required:
+        - id
+        - displayName
+        - kind
+      properties:
+        id:
+          type: string
+        displayName:
+          type: string
+        email:
+          type:
+            - string
+            - 'null'
+          format: email
+        kind:
+          type: string
+          enum:
+            - human
+            - agent
+          description: Account category of the authenticated principal.
+        profile:
+          $ref: '#/components/schemas/UserProfile'
+    CurrentIdentity:
+      type: object
+      required:
+        - user
+        - deployment
+        - deploymentId
+        - sessionId
+        - roles
+        - permissions
+        - sessionExpiresAt
+        - passwordChangeRequired
+      properties:
+        user:
+          $ref: '#/components/schemas/User'
+        deployment:
+          $ref: '#/components/schemas/Deployment'
+        deploymentId:
+          type: string
+          minLength: 1
+        sessionId:
+          type: string
+        roles:
+          type: array
+          items:
+            type: string
+        permissions:
+          type: array
+          uniqueItems: true
+          items:
+            type: string
+        sessionExpiresAt:
+          type: string
+          format: date-time
+        passwordChangeRequired:
+          type: boolean
+    Problem-2:
+      type: object
+      required:
+        - type
+        - title
+        - status
+        - code
+      properties:
+        type:
+          type: string
+          format: uri
+        title:
+          type: string
+        status:
+          type: integer
+          minimum: 400
+          maximum: 599
+        detail:
+          type: string
+        code:
+          type: string
+        requestId:
+          type: string
+    LicenseLimits:
+      type: object
+      required:
+        - maxSeats
+        - maxConcurrentSessions
+        - maxDigitalEmployees
+      properties:
+        maxSeats:
+          type:
+            - integer
+            - 'null'
+          minimum: 0
+        maxConcurrentSessions:
+          type:
+            - integer
+            - 'null'
+          minimum: 0
+        maxDigitalEmployees:
+          type:
+            - integer
+            - 'null'
+          minimum: 0
+    LicenseUsage:
+      type: object
+      required:
+        - activeSeats
+        - activeSessions
+        - activeDigitalEmployees
+      properties:
+        activeSeats:
+          type: integer
+          minimum: 0
+        activeSessions:
+          type: integer
+          minimum: 0
+        activeDigitalEmployees:
+          type: integer
+          minimum: 0
+    UserEntitlements:
+      type: object
+      required:
+        - licensed
+        - enforced
+        - status
+        - edition
+        - licenseId
+        - customerId
+        - deploymentId
+        - issuedAt
+        - expiresAt
+        - graceEndsAt
+        - features
+        - modules
+        - limits
+        - usage
+      properties:
+        licensed:
+          type: boolean
+        enforced:
+          type: boolean
+        status:
+          type: string
+          enum:
+            - unlicensed
+            - enterprise-active
+            - enterprise-grace
+            - enterprise-expired
+        edition:
+          type:
+            - string
+            - 'null'
+        licenseId:
+          type:
+            - string
+            - 'null'
+        customerId:
+          type:
+            - string
+            - 'null'
+        deploymentId:
+          type: string
+        issuedAt:
+          type:
+            - string
+            - 'null'
+          format: date-time
+        expiresAt:
+          type:
+            - string
+            - 'null'
+          format: date-time
+        graceEndsAt:
+          type:
+            - string
+            - 'null'
+          format: date-time
+        features:
+          type: array
+          items:
+            type: string
+        modules:
+          type: object
+          additionalProperties:
+            type: boolean
+        limits:
+          oneOf:
+            - $ref: '#/components/schemas/LicenseLimits'
+            - type: 'null'
+        usage:
+          $ref: '#/components/schemas/LicenseUsage'
+    UserProfileUpdateRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        nickname:
+          type: string
+          maxLength: 40
+        bio:
+          type: string
+          maxLength: 200
+        avatar:
+          $ref: '#/components/schemas/UserProfileAvatar'
+        status:
+          oneOf:
+            - $ref: '#/components/schemas/UserProfileStatus'
+            - type: 'null'
+    UserProfileBatchResponse:
+      type: object
+      required:
+        - profiles
+      properties:
+        profiles:
+          type: object
+          additionalProperties:
+            $ref: '#/components/schemas/UserProfile'
+    ModelSourceType:
+      type: string
+      enum:
+        - gateway
+        - enterprise_open_source
+        - local
+    ModelProtocol:
+      description: Wire protocol the model gateway serves for this model. openai-compatible routes render through the ai-proxy WasmPlugin; anthropic routes render as a self-contained EnvoyFilter passthrough under a per-model path prefix; openai-realtime routes render as a WebSocket-capable EnvoyFilter passthrough under a per-model path prefix and are addressed at <gateway>/<model-slug>/v1/realtime?model=<modelId>. A model that also declares the rerank capability is addressed at <gateway>/v1/rerank and is served by the openai-compatible route with an ai-proxy capability mapping; its request body's model is forwarded unchanged. The path slug lowercases the model ID, replaces each non [a-z0-9-] character with a dash, trims surrounding dashes, truncates to 40 characters and trims again; an empty slug becomes model. The query retains the exact URL-encoded model ID.
+      type: string
+      enum:
+        - openai-compatible
+        - anthropic
+        - openai-realtime
+    ModelReasoningCompatibility:
+      description: Wire-level reasoning behavior a client must preserve through an OpenAI-compatible endpoint.
+      type: object
+      required:
+        - thinkingFormat
+        - supportsReasoningEffort
+        - requiresReasoningContentOnAssistantMessages
+      additionalProperties: false
+      properties:
+        thinkingFormat:
+          type: string
+          enum:
+            - deepseek
+            - zai
+        supportsReasoningEffort:
+          type: boolean
+          const: true
+        requiresReasoningContentOnAssistantMessages:
+          description: Prior assistant reasoning_content must be replayed when a tool-call conversation continues.
+          type: boolean
+          const: true
+        thinkingLevelMap:
+          description: Provider-specific values for Pi thinking levels. Null hides an unsupported level.
+          type: object
+          additionalProperties: false
+          properties:
+            'off':
+              type:
+                - string
+                - 'null'
+            minimal:
+              type:
+                - string
+                - 'null'
+            low:
+              type:
+                - string
+                - 'null'
+            medium:
+              type:
+                - string
+                - 'null'
+            high:
+              type:
+                - string
+                - 'null'
+            xhigh:
+              type:
+                - string
+                - 'null'
+            max:
+              type:
+                - string
+                - 'null'
+    UserModel:
+      type: object
+      required:
+        - id
+        - displayName
+        - sourceType
+        - protocol
+        - capabilities
+        - isDefault
+        - enabled
+      properties:
+        id:
+          type: string
+        displayName:
+          type: string
+        sourceType:
+          $ref: '#/components/schemas/ModelSourceType'
+        protocol:
+          $ref: '#/components/schemas/ModelProtocol'
+        endpoint:
+          type: string
+          format: uri
+        upstreamModel:
+          type: string
+        localModelRef:
+          type: string
+        capabilities:
+          type: array
+          items:
+            type: string
+          description: Descriptive capability tags. Known values include text, rerank, vision, vision-ocr, tools, streaming, reasoning, and realtime-audio. A rerank model must use the openai-compatible protocol, must not also declare text, must point at a versioned service base endpoint such as /v1 (the gateway appends /rerank), and its catalog id equals its upstreamModel because the gateway does not rewrite the rerank request body's model. openai-realtime models must include realtime-audio; other protocols must not.
+        reasoningCompatibility:
+          $ref: '#/components/schemas/ModelReasoningCompatibility'
+        contextWindow:
+          type: integer
+          minimum: 1
+        isDefault:
+          type: boolean
+        enabled:
+          type: boolean
+    UserModelList:
+      type: object
+      required:
+        - models
+      properties:
+        models:
+          type: array
+          items:
+            $ref: '#/components/schemas/UserModel'
+    CredentialMetadata:
+      type: object
+      required:
+        - id
+        - name
+        - service
+        - type
+        - deliveryMode
+        - maskedValue
+        - enabled
+        - updatedAt
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        service:
+          type: string
+        type:
+          type: string
+          enum:
+            - api_key
+            - ssh_private_key
+            - password
+          description: ssh_private_key and password credential material is server-only and never eligible for client delivery.
+        deliveryMode:
+          type: string
+          enum:
+            - server_only
+            - client
+        maskedValue:
+          type: string
+        enabled:
+          type: boolean
+        updatedAt:
+          type: string
+          format: date-time
+    CredentialList:
+      type: object
+      required:
+        - credentials
+        - nextCursor
+      properties:
+        credentials:
+          type: array
+          items:
+            $ref: '#/components/schemas/CredentialMetadata'
+        nextCursor:
+          type:
+            - string
+            - 'null'
+    ResolveCredentialRequest:
+      type: object
+      required:
+        - purpose
+      properties:
+        purpose:
+          type: string
+          minLength: 1
+          maxLength: 500
+    ResolvedCredential:
+      type: object
+      required:
+        - credentialId
+        - type
+        - value
+        - expiresAt
+      properties:
+        credentialId:
+          type: string
+        type:
+          type: string
+          enum:
+            - api_key
+            - ssh_private_key
+            - password
+          description: ssh_private_key and password credential material is server-only and never eligible for client delivery.
+        value:
+          type: string
+        expiresAt:
+          type:
+            - string
+            - 'null'
+          format: date-time
+    HeartbeatRequest:
+      type: object
+      required:
+        - status
+      properties:
+        lastControlEventCursor:
+          type:
+            - string
+            - 'null'
+        status:
+          type: string
+          enum:
+            - online
+            - idle
+            - busy
+        client:
+          description: Optional client identity refresh. When present, the server replaces the client identity recorded on the session, so client version upgrades become visible without a new login. No User-Agent fallback is applied here.
+          $ref: '#/components/schemas/ClientIdentity'
+    HeartbeatResponse:
+      type: object
+      required:
+        - serverTime
+        - controlEvents
+        - nextHeartbeatAfterSeconds
+      properties:
+        serverTime:
+          type: string
+          format: date-time
+        controlEvents:
+          type: object
+          required:
+            - pending
+            - watermark
+          properties:
+            pending:
+              type: boolean
+            watermark:
+              type: string
+              description: Largest cursor delivered to the session so far, or an empty string when nothing has been delivered. Carries the same value as `ControlEventPage.watermark`.
+        nextHeartbeatAfterSeconds:
+          type: integer
+          minimum: 5
+          maximum: 3600
+    ControlEventType:
+      type: string
+      enum:
+        - skill.manifest.changed
+        - plugin.manifest.changed
+        - credential.assignments.changed
+        - model.catalog.changed
+    GlobalScope:
+      type: object
+      required:
+        - type
+      properties:
+        type:
+          type: string
+          const: global
+      additionalProperties: false
+    TeamScope:
+      type: object
+      required:
+        - type
+        - id
+      properties:
+        type:
+          type: string
+          const: team
+        id:
+          type: string
+      additionalProperties: false
+    RoleScope:
+      type: object
+      required:
+        - type
+        - id
+      properties:
+        type:
+          type: string
+          const: role
+        id:
+          type: string
+      additionalProperties: false
+    UserScope:
+      type: object
+      required:
+        - type
+        - id
+      properties:
+        type:
+          type: string
+          const: user
+        id:
+          type: string
+      additionalProperties: false
+    ControlEventScope:
+      oneOf:
+        - $ref: '#/components/schemas/GlobalScope'
+        - $ref: '#/components/schemas/TeamScope'
+        - $ref: '#/components/schemas/RoleScope'
+        - $ref: '#/components/schemas/UserScope'
+      discriminator:
+        propertyName: type
+    ControlEventResource:
+      type: object
+      required:
+        - type
+        - id
+        - revision
+      properties:
+        type:
+          type: string
+          enum:
+            - skill
+            - plugin
+            - credential
+            - model
+        id:
+          type: string
+        revision:
+          type: string
+    ControlTask:
+      type: object
+      required:
+        - type
+      properties:
+        type:
+          type: string
+          enum:
+            - skill.reconcile
+            - plugin.reconcile
+            - credential.reconcile
+            - model.reconcile
+    ControlEventDelivery:
+      type: object
+      required:
+        - deliveryId
+        - eventId
+        - cursor
+        - type
+        - scope
+        - task
+        - createdAt
+        - expiresAt
+      properties:
+        deliveryId:
+          type: string
+        eventId:
+          type: string
+        cursor:
+          type: string
+        type:
+          $ref: '#/components/schemas/ControlEventType'
+        scope:
+          $ref: '#/components/schemas/ControlEventScope'
+        resource:
+          $ref: '#/components/schemas/ControlEventResource'
+        task:
+          $ref: '#/components/schemas/ControlTask'
+        createdAt:
+          type: string
+          format: date-time
+        expiresAt:
+          type: string
+          format: date-time
+    ControlEventPage:
+      type: object
+      required:
+        - items
+        - nextCursor
+        - watermark
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ControlEventDelivery'
+        nextCursor:
+          type:
+            - string
+            - 'null'
+        watermark:
+          type: string
+          description: 'Largest cursor delivered to the session so far, or an empty string when nothing has been delivered. Carries the same value as `HeartbeatResponse.controlEvents.watermark`. Informational: page with `nextCursor`, not with this value, which can be ahead of deliveries that are still pending.'
+    AcknowledgeRequest:
+      type: object
+      required:
+        - status
+        - receivedAt
+      properties:
+        status:
+          type: string
+          const: received
+        receivedAt:
+          type: string
+          format: date-time
+    RunningResult:
+      type: object
+      required:
+        - status
+        - startedAt
+      properties:
+        status:
+          type: string
+          const: running
+        startedAt:
+          type: string
+          format: date-time
+    SucceededResult:
+      type: object
+      required:
+        - status
+        - completedAt
+      properties:
+        status:
+          type: string
+          const: succeeded
+        completedAt:
+          type: string
+          format: date-time
+        appliedRevision:
+          type: string
+    FailedResult:
+      type: object
+      required:
+        - status
+        - completedAt
+        - errorCode
+        - message
+        - retryable
+      properties:
+        status:
+          type: string
+          const: failed
+        completedAt:
+          type: string
+          format: date-time
+        errorCode:
+          type: string
+        message:
+          type: string
+        retryable:
+          type: boolean
+    ControlEventResult:
+      oneOf:
+        - $ref: '#/components/schemas/RunningResult'
+        - $ref: '#/components/schemas/SucceededResult'
+        - $ref: '#/components/schemas/FailedResult'
+      discriminator:
+        propertyName: status
+    SkillIdentifier:
+      description: Portable Skill identifier. Path separators and leading or trailing punctuation are forbidden.
+      type: string
+      minLength: 1
+      maxLength: 64
+      pattern: ^[A-Za-z0-9](?:[A-Za-z0-9._-]{0,62}[A-Za-z0-9])?$
+    SkillVersionIdentifier:
+      description: Portable Skill version identifier. It may be SemVer or another safe opaque version.
+      type: string
+      minLength: 1
+      maxLength: 128
+      pattern: ^[A-Za-z0-9](?:[A-Za-z0-9._+-]{0,126}[A-Za-z0-9])?$
+    SkillPackage:
+      type: object
+      required:
+        - url
+        - sha256
+        - size
+      properties:
+        url:
+          type: string
+          format: uri-reference
+        sha256:
+          type: string
+          pattern: ^[a-f0-9]{64}$
+        size:
+          type: integer
+          minimum: 0
+    SkillReference:
+      description: Immutable identity of one Skill package. The publish result, the user manifest and the runtime hand-off all carry this same object; `sha256` is the digest of the stored bytes.
+      type: object
+      required:
+        - skillId
+        - version
+        - sha256
+      properties:
+        skillId:
+          $ref: '#/components/schemas/SkillIdentifier'
+        version:
+          $ref: '#/components/schemas/SkillVersionIdentifier'
+        sha256:
+          type: string
+          pattern: ^[a-f0-9]{64}$
+    SkillManifestItem:
+      type: object
+      required:
+        - id
+        - name
+        - version
+        - enabled
+        - package
+        - reference
+      properties:
+        id:
+          $ref: '#/components/schemas/SkillIdentifier'
+        name:
+          type: string
+        description:
+          type: string
+        version:
+          $ref: '#/components/schemas/SkillVersionIdentifier'
+        enabled:
+          type: boolean
+        package:
+          $ref: '#/components/schemas/SkillPackage'
+        reference:
+          $ref: '#/components/schemas/SkillReference'
+    SkillManifest:
+      type: object
+      required:
+        - revision
+        - generatedAt
+        - skills
+      properties:
+        revision:
+          type: string
+        generatedAt:
+          type: string
+          format: date-time
+        skills:
+          type: array
+          items:
+            $ref: '#/components/schemas/SkillManifestItem'
+    SkillSyncItem:
+      type: object
+      required:
+        - skillId
+        - status
+      properties:
+        skillId:
+          $ref: '#/components/schemas/SkillIdentifier'
+        version:
+          $ref: '#/components/schemas/SkillVersionIdentifier'
+        reference:
+          allOf:
+            - $ref: '#/components/schemas/SkillReference'
+          description: Optional; when present the server stores it with the report and acts on nothing else.
+        action:
+          type: string
+          description: Advisory when the Agent reports it; the server does not act on it.
+        status:
+          type: string
+          description: |
+            Per-skill outcome. `installed`, `updated` and `unchanged` count as installed;
+            `removed` and every other value count as not installed. Agents use different
+            vocabularies, so the server reads the value as reported instead of enforcing an enum.
+        errorCode:
+          type: string
+        message:
+          type: string
+    SkillSyncResult:
+      type: object
+      required:
+        - items
+      properties:
+        revision:
+          type: string
+          description: The manifest revision the report was produced from. The Agent sends the revision it last applied, which may be empty on a first sync.
+        startedAt:
+          type: string
+          format: date-time
+        completedAt:
+          type: string
+          format: date-time
+        status:
+          type: string
+          description: Outcome summary reported by the Agent (`completed`, `succeeded`, `partial` and `failed` are the values seen in practice). The server stores it verbatim and does not enforce an enum.
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/SkillSyncItem'
+    EventResource:
+      type: object
+      required:
+        - type
+        - id
+      properties:
+        type:
+          type: string
+        id:
+          type: string
+    EventResult:
+      type: string
+      enum:
+        - success
+        - failure
+        - info
+    UserEvent:
+      type: object
+      required:
+        - eventId
+        - type
+        - occurredAt
+        - result
+      properties:
+        eventId:
+          type: string
+        type:
+          type: string
+        occurredAt:
+          type: string
+          format: date-time
+        resource:
+          $ref: '#/components/schemas/EventResource'
+        result:
+          $ref: '#/components/schemas/EventResult'
+        data:
+          type: object
+          additionalProperties: true
+    EventBatchRequest:
+      type: object
+      required:
+        - events
+      properties:
+        events:
+          type: array
+          minItems: 1
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/UserEvent'
+    RejectedEvent:
+      type: object
+      required:
+        - eventId
+        - code
+        - message
+      properties:
+        eventId:
+          type: string
+        code:
+          type: string
+        message:
+          type: string
+    EventBatchResponse:
+      type: object
+      required:
+        - accepted
+        - rejected
+      properties:
+        accepted:
+          type: array
+          items:
+            type: string
+        rejected:
+          type: array
+          items:
+            $ref: '#/components/schemas/RejectedEvent'
+    JwtVerifierConfiguration:
+      type: object
+      required:
+        - issuer
+        - jwks_uri
+        - id_token_signing_alg_values_supported
+      additionalProperties: false
+      properties:
+        issuer:
+          type: string
+          format: uri
+          description: Exact issuer claim of AEP-signed JWTs, shared by all API surfaces.
+        jwks_uri:
+          type: string
+          format: uri
+          description: Absolute URL of the existing public verification keys.
+        id_token_signing_alg_values_supported:
+          description: Discovery algorithm hint for verifiers; does not add OIDC ID-token issuance.
+          type: array
+          minItems: 1
+          maxItems: 1
+          items:
+            type: string
+            const: EdDSA
+  responses:
+    Problem:
+      description: AEP Problem Details
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    TokenResponse:
+      description: AEP session tokens. The model token is issued at login or refresh and is validated locally by the Model Gateway without a per-request authorization call to the Control Service.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/TokenResponse'
+    Problem-2:
+      description: AEP Problem Details
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem-2'
+  parameters:
+    CredentialId:
+      name: credentialId
+      in: path
+      required: true
+      schema:
+        type: string
+    AepProtocolVersion:
+      name: X-AEP-Protocol-Version
+      in: header
+      required: true
+      schema:
+        type: string
+        const: '1.0'
+    RequestId:
+      name: X-Request-ID
+      in: header
+      required: false
+      schema:
+        type: string
+    Limit:
+      name: limit
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 50
+    DeliveryId:
+      name: deliveryId
+      in: path
+      required: true
+      schema:
+        type: string
+    SkillId:
+      name: skillId
+      in: path
+      required: true
+      schema:
+        $ref: '#/components/schemas/SkillIdentifier'
+    Version:
+      name: version
+      in: path
+      required: true
+      schema:
+        $ref: '#/components/schemas/SkillVersionIdentifier'

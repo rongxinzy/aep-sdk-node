@@ -250,6 +250,15 @@ export class AepResourceClient extends AepIdentityClient {
     });
   }
 
+  deleteUnlinkedPrinter(assetId: string): Promise<void> {
+    return this.send({
+      method: HttpMethod.Delete,
+      path: `/aep/v1/admin/assets/${segment(assetId)}/unlinked-printer`,
+      responseType: 'empty',
+      retry: false,
+    });
+  }
+
   listAssetBindings(assetId: string, filters: Query = {}): Promise<AssetBindingList> {
     return this.send({method: HttpMethod.Get, path: `/aep/v1/admin/assets/${segment(assetId)}/bindings?${query(filters)}`});
   }

@@ -27,3 +27,5 @@ export type EffectiveConnectorPage = consumer['schemas']['EffectiveConnectorPage
 export type EffectiveConnectorQuery = NonNullable<consumerOperations['listEffectiveConnectors']['parameters']['query']>;
 export type GitLabEventAccessRequest = consumerOperations['checkGitLabEventAccess']['requestBody']['content']['application/json'];
 export type GitLabEventAccess = consumerOperations['checkGitLabEventAccess']['responses'][200]['content']['application/json'];
+export type RetryBlockedConnectorAccessRequest = consumerOperations['retryBlockedConnectorAccess']['requestBody']['content']['application/json'];
+export type RetryBlockedConnectorAccessResponse = consumerOperations['retryBlockedConnectorAccess']['responses'][200]['content']['application/json'];

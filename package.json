@@ -44,12 +44,16 @@
   },
   "scripts": {
     "build": "tsup src/index.ts --format esm,cjs --dts --clean",
+    "openapi:types": "openapi-typescript openapi/aep-v1-m2.bundle.yaml -o src/generated/aep-v1.ts && openapi-typescript openapi/aep-v1-connectors.bundle.yaml -o src/generated/aep-v1-connectors.ts && openapi-typescript openapi/aep-v1-connector-policies.bundle.yaml -o src/generated/aep-v1-connector-policies.ts && openapi-typescript openapi/aep-v1-connector-consumers.bundle.yaml -o src/generated/aep-v1-connector-consumers.ts && openapi-typescript openapi/aep-v1-delegation-core.experimental.bundle.yaml -o src/generated/aep-v1-delegation-core.experimental.ts && openapi-typescript openapi/aep-v1-delegation.bundle.yaml -o src/generated/aep-v1-delegation.ts",
     "test": "vitest run",
     "test:watch": "vitest",
     "package:check": "npm run build && node scripts/package-check.mjs"
   },
   "devDependencies": {
+    "@types/js-yaml": "^4.0.9",
     "@types/node": "^24.10.0",
+    "js-yaml": "^4.3.3",
+    "openapi-typescript": "^7.13.0",
     "tsup": "^8.5.1",
     "typescript": "^5.9.3",
     "vitest": "^4.0.18"

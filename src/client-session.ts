@@ -29,6 +29,10 @@ import type {
   ServiceMetadata,
   SkillManifest,
   SkillManifestResult,
+  UserEntitlements,
+  UserProfile,
+  UserProfileBatchResponse,
+  UserProfileUpdateRequest,
 } from './types.js';
 
 export class AepSessionClient {
@@ -202,6 +206,24 @@ export class AepSessionClient {
   /** Canonical user-session identity method. */
   getCurrentUser(): Promise<CurrentIdentity> {
     return this.send({method: HttpMethod.Get, path: '/aep/v1/user/me'});
+  }
+
+  getOwnUserProfile(): Promise<UserProfile> {
+    return this.send({method: HttpMethod.Get, path: '/aep/v1/user/profile'});
+  }
+
+  updateOwnUserProfile(input: UserProfileUpdateRequest): Promise<UserProfile> {
+    return this.send({method: HttpMethod.Patch, path: '/aep/v1/user/profile', body: asJson(input), retry: false});
+  }
+
+  listUserProfiles(ids?: string[] | string): Promise<UserProfileBatchResponse> {
+    const rawIds = Array.isArray(ids) ? (ids.length > 0 ? ids.join(',') : undefined) : (ids || undefined);
+    const search = query({ids: rawIds});
+    return this.send({method: HttpMethod.Get, path: `/aep/v1/user/profiles${search ? `?${search}` : ''}`});
+  }
+
+  getUserEntitlements(): Promise<UserEntitlements> {
+    return this.send({method: HttpMethod.Get, path: '/aep/v1/user/entitlements'});
   }
 
   activateEnterpriseLicense(input: LicenseActivationRequest = {}): Promise<EntitlementTokenResponse> {
@@ -445,7 +467,9 @@ export class AepSessionClient {
         body: this.#sessionBody({refreshToken}),
       });
       if (response.status < 200 || response.status >= 300) {
-        await this.#tokenStore.clear();
+        if (response.status === 401 || response.status === 403) {
+          await this.#tokenStore.clear();
+        }
         throw AepProblem.from(response.status, response.data, response.headers.get('X-Request-ID'));
       }
       await this.#tokenStore.set(response.data);

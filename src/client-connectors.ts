@@ -4,6 +4,8 @@ import {asJson, query, segment} from './client-values.js';
 import type {
   Connector, ConnectorConnectivity, ConnectorConnectivityCheck, ConnectorImpact, ConnectorImpactQuery,
   ConnectorInventoryStatus, ConnectorListFilters, ConnectorPage, ConnectorUpdate, ConnectorWrite,
+  PersonalConnectorList, PersonalConnectorRecord, PersonalMCPRule, PersonalMCPRuleList, PersonalMCPRuleWrite,
+  UserPersonalConnectorWrite,
 } from './connector-types.js';
 
 const catalogPath = '/aep/v1/admin/connectors';
@@ -72,12 +74,60 @@ export class AepConnectorClient extends AepConnectorAccessClient {
       method: HttpMethod.Get, path: `${connectorPath(connectorId)}/impact${search ? `?${search}` : ''}`,
     });
   }
+
+  listPersonalMCPRules(): Promise<PersonalMCPRuleList> {
+    return this.send({method: HttpMethod.Get, path: '/aep/v1/admin/personal-mcp-rules'});
+  }
+
+  createPersonalMCPRule(input: PersonalMCPRuleWrite): Promise<PersonalMCPRule> {
+    return this.send({
+      method: HttpMethod.Post,
+      path: '/aep/v1/admin/personal-mcp-rules',
+      body: asJson(input),
+      retry: false,
+    });
+  }
+
+  deletePersonalMCPRule(ruleId: string): Promise<void> {
+    return this.send({
+      method: HttpMethod.Delete,
+      path: `/aep/v1/admin/personal-mcp-rules/${validateId(ruleId, 'ruleId')}`,
+      responseType: 'empty',
+      retry: false,
+    });
+  }
+
+  listPersonalConnectors(): Promise<PersonalConnectorList> {
+    return this.send({method: HttpMethod.Get, path: '/aep/v1/user/connectors'});
+  }
+
+  createPersonalConnector(input: UserPersonalConnectorWrite): Promise<PersonalConnectorRecord> {
+    return this.send({
+      method: HttpMethod.Post,
+      path: '/aep/v1/user/connectors',
+      body: asJson(input),
+      retry: false,
+    });
+  }
+
+  deletePersonalConnector(connectorId: string): Promise<void> {
+    return this.send({
+      method: HttpMethod.Delete,
+      path: `/aep/v1/user/connectors/${validateId(connectorId, 'connectorId')}`,
+      responseType: 'empty',
+      retry: false,
+    });
+  }
+}
+
+function validateId(id: string, label: string): string {
+  // URL resolution normalizes literal dot segments even after encodeURIComponent.
+  if (typeof id !== 'string' || !id.length || id.length > 200 || id === '.' || id === '..') {
+    throw new TypeError(`${label} must be a nonempty path identifier of at most 200 characters`);
+  }
+  return segment(id);
 }
 
 function connectorPath(id: string): string {
-  // URL resolution normalizes literal dot segments even after encodeURIComponent.
-  if (typeof id !== 'string' || !id.length || id.length > 200 || id === '.' || id === '..') {
-    throw new TypeError('connectorId must be a nonempty path identifier of at most 200 characters');
-  }
-  return `${catalogPath}/${segment(id)}`;
+  return `${catalogPath}/${validateId(id, 'connectorId')}`;
 }

@@ -1,0 +1,1399 @@
+openapi: 3.1.0
+info:
+  title: AEP connector consumer API
+  version: 1.0.0
+  description: Contract stage only. Service-side authoritative ownership verification is a prerequisite; do not invent ownership from an arbitrary consumer string, namespace, account label, browser role list or same-team membership. Consumers are registered by trusted governance integration, not this API. No capability is enabled; missing authority/publication must fail closed.
+  license:
+    name: Apache 2.0
+    identifier: Apache-2.0
+servers:
+  - url: /
+security:
+  - bearerAuth: []
+tags:
+  - name: Connector Consumers
+paths:
+  /aep/v1/connector-consumers/{consumerId}/execution:
+    parameters:
+      - $ref: '#/components/parameters/ConsumerId'
+      - $ref: '#/components/parameters/ProtocolVersion'
+    get:
+      operationId: getConnectorExecution
+      tags:
+        - Connector Consumers
+      description: Current self/owner relationship, active session, effective role grants, consumer selection and source inventory are required. Admin/login or a personal selection alone never permits execution. Requester must be the exact consumer subject. Maintainer/admin directory access does not permit borrowing an employee's native or personal upstream identity. Returns managed execution readiness, never a token, native URL or Pi adopted status. Pending native projection is distinct from readiness.
+      responses:
+        '200':
+          description: Current managed execution mode and selection revision.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConnectorExecution'
+        default:
+          $ref: '#/components/responses/Problem'
+  /aep/v1/connector-consumers/{consumerId}/tool-operations:
+    parameters:
+      - $ref: '#/components/parameters/ConsumerId'
+      - $ref: '#/components/parameters/ProtocolVersion'
+    post:
+      operationId: createConnectorToolOperation
+      tags:
+        - Connector Consumers
+      description: Explicitly list or call tools through the existing per-consumer native execution generation. The server fixes identity/namespace/destination; user input cannot choose credentials, headers, roles, source URL or trust. Current role or enabled-team grants are required for every selected connector, in addition to exact consumer-subject identity and saved revisions. A separate restricted worker owns caller custody; HTTP never decrypts it. User-supplied operation UUID is an immutable admission identity. Exact duplicate input for that actor/session returns the same operation; conflicting reuse returns409. No automatic POST retry. Poll known UUID after uncertain acknowledgement rather than submitting another call. Tool side effects are never retried automatically, including SDK retries or worker restart. A potentially sent call with lost result is unknown, not failed/success. Permission/source/generation are checked again before native effects and before returning results. Readiness does not grant rights. This does not enable mcpWorkloadAccess or install Pi MCP tools.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConnectorToolOperationWrite'
+      responses:
+        '202':
+          description: Operation admitted or exact admission identity recovered; not execution success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConnectorToolOperation'
+        default:
+          $ref: '#/components/responses/Problem'
+  /aep/v1/connector-consumers/{consumerId}/tool-operations/{operationId}:
+    parameters:
+      - $ref: '#/components/parameters/ConsumerId'
+      - $ref: '#/components/parameters/ProtocolVersion'
+      - name: operationId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      operationId: getConnectorToolOperation
+      tags:
+        - Connector Consumers
+      description: Submitter session/owner scope and current role/selection/source are revalidated on every read; revoked callers cannot fetch old results. Missing or foreign operation IDs return404. GET never executes work. Expired running calls with an admitted native send become unknown; queued or definitely unsent work becomes failed. Clients stop polling at completed/failed/cancelled/unknown; unknown calls require explicit external reconciliation, never automatic resubmission.
+      responses:
+        '200':
+          description: Current operation, with bounded business result only after current authorization checks.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConnectorToolOperation'
+        default:
+          $ref: '#/components/responses/Problem'
+  /aep/v1/connector-adoptions:
+    post:
+      operationId: reportConnectorAdoption
+      tags:
+        - Connector Consumers
+      security: []
+      description: Workload-only proof of actual MCP catalog installation. Authentication is the Ed25519 signature in the body, using a key registered only by the restricted publisher for an exact confirmed configuration write. A user session, ownership or admin permission cannot register keys or assert adoption. No execution credential is sent to this endpoint. The signed canonical JSON array is ["aep/connector-adoption/v1", deploymentId,consumerId,sourceUid,configDigest,selectionRevision, runtimeId,sequence,observedAt,toolsDigest]. Sequence is monotonic within a runtime boot; observedAt must advance across boots. Duplicate or stale receipts cannot refresh freshness. Source identity, current grants, current configuration write and selection are revalidated. Receipt lifetime is at most 60 seconds after observedAt; source/grant loss can invalidate it sooner. This operation grants nothing and never enables mcpWorkloadAccess. No automatic retry after uncertain acknowledgement.
+      parameters:
+        - $ref: '#/components/parameters/ProtocolVersion'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConnectorAdoptionReceipt'
+      responses:
+        '204':
+          description: Matching current workload receipt recorded; no resource grant.
+        default:
+          $ref: '#/components/responses/Problem'
+  /aep/v1/connector-consumers:
+    parameters:
+      - $ref: '#/components/parameters/ProtocolVersion'
+      - $ref: '#/components/parameters/RequestId'
+    get:
+      tags:
+        - Connector Consumers
+      operationId: listConnectorConsumers
+      description: Active authenticated session required. mode=self returns owned companions or the caller's employee identity. mode=managed additionally requires connectors.manage_consumers through roles AND authoritative employee-maintainer relationship; ownership alone grants no admin power. Never returns other users' companions. Stable ID order; opaque cursor binds deployment, caller, mode and filters. An unavailable authority returns 503, not a successful empty list. No registration mutation.
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+        - name: mode
+          in: query
+          schema:
+            type: string
+            enum:
+              - self
+              - managed
+            default: self
+      responses:
+        '200':
+          description: Authorized server-owned consumer identities; not execution credentials.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConsumerPage'
+        default:
+          $ref: '#/components/responses/Problem'
+  /aep/v1/admin/connector-consumers/gitlab-event-access:
+    parameters:
+      - $ref: '#/components/parameters/ProtocolVersion'
+      - $ref: '#/components/parameters/RequestId'
+    post:
+      tags:
+        - Connector Consumers
+      operationId: checkGitLabEventAccess
+      description: Active authenticated management session and current connectors.manage_consumers role permission required. Workspace, namespace, deployment and consumer identity are resolved against current server-side inventory; request fields are selectors, never authority evidence. The server evaluates the named owner's current effective per-user GitLab connector and uses that owner's server-held OAuth credential to read the actual Issue or Merge Request. A manager permission does not grant upstream project access. No GitLab token or object content is returned. Redirects and caller-selected provider URLs are forbidden.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+                - workspace
+                - workspaceUid
+                - companion
+                - ownerUserId
+                - projectId
+                - kind
+                - iid
+              properties:
+                workspace:
+                  type: string
+                  minLength: 1
+                  maxLength: 253
+                workspaceUid:
+                  type: string
+                  minLength: 1
+                  maxLength: 200
+                companion:
+                  type: string
+                  minLength: 1
+                  maxLength: 30
+                ownerUserId:
+                  type: string
+                  minLength: 1
+                  maxLength: 200
+                projectId:
+                  type: integer
+                  minimum: 1
+                  maximum: 9007199254740991
+                kind:
+                  type: string
+                  enum:
+                    - issue
+                    - merge_request
+                iid:
+                  type: integer
+                  minimum: 1
+                  maximum: 2147483647
+      responses:
+        '200':
+          description: The owner's current credential can read this exact object.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - allowed
+                  - sourceId
+                properties:
+                  allowed:
+                    type: boolean
+                    const: true
+                  sourceId:
+                    type: string
+        default:
+          $ref: '#/components/responses/Problem'
+  /aep/v1/connector-consumers/{consumerId}/connectors:
+    parameters:
+      - $ref: '#/components/parameters/ConsumerId'
+      - $ref: '#/components/parameters/ProtocolVersion'
+      - $ref: '#/components/parameters/RequestId'
+    get:
+      tags:
+        - Connector Consumers
+      operationId: listEffectiveConnectors
+      description: Rechecks the same self or role-plus-maintainer boundary on every request. Includes denied enterprise entries and preserved preferences for this consumer, but no private sources or credentials belonging to anyone else. Backend computes decisions from authoritative policy/membership; clients never calculate effective access. Cursor binds caller, consumer version, filters and decision snapshot; stale/mismatched cursor returns 409/400.
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Desired decisions and independently observed runtime status.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EffectiveConnectorPage'
+        default:
+          $ref: '#/components/responses/Problem'
+    post:
+      tags:
+        - Connector Consumers
+      operationId: createConsumerPersonalConnector
+      description: Registers an owner-scoped MCP entry for this companion or digital employee. The caller must hold the same self or role-plus-maintainer write relationship as the preference API. Credentials are sealed server-side and never returned; registration is not a grant or an enablement. Administrator destination deny rules still apply.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PersonalConnectorWrite'
+      responses:
+        '201':
+          description: Created owner-scoped entry with its current decision projection.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EffectiveConnector'
+        default:
+          $ref: '#/components/responses/Problem'
+  /aep/v1/connector-consumers/{consumerId}/connectors/test:
+    parameters:
+      - $ref: '#/components/parameters/ConsumerId'
+      - $ref: '#/components/parameters/ProtocolVersion'
+      - $ref: '#/components/parameters/RequestId'
+    post:
+      tags:
+        - Connector Consumers
+      operationId: testConsumerPersonalConnectorDraft
+      description: 'Probes an unsaved personal connector from the platform: initialize and tools/list over HTTPS. The destination must be publicly routable; loopback, private and metadata addresses are rejected. No state is persisted and no credential is returned.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PersonalConnectorWrite'
+      responses:
+        '200':
+          description: Probe outcome for the draft.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PersonalConnectorTestResult'
+        default:
+          $ref: '#/components/responses/Problem'
+  /aep/v1/connector-consumers/{consumerId}/connectors/{connectorId}:
+    parameters:
+      - $ref: '#/components/parameters/ConsumerId'
+      - $ref: '#/components/parameters/ConnectorId'
+      - $ref: '#/components/parameters/ProtocolVersion'
+      - $ref: '#/components/parameters/RequestId'
+    get:
+      tags:
+        - Connector Consumers
+      operationId: getEffectiveConnector
+      description: Rechecks self or role-plus-maintainer authority and current policy. Any missing, unauthorized or cross-deployment consumer returns identical404. Never returns a native bearer token or a client-selectable endpoint.
+      responses:
+        '200':
+          description: Server decision; success is not a runtime grant or tool execution.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EffectiveConnector'
+        default:
+          $ref: '#/components/responses/Problem'
+    put:
+      tags:
+        - Connector Consumers
+      operationId: setConnectorPreference
+      description: Self mutation is only for the authenticated human's own companion. Employee writes require connectors.manage_consumers through roles AND authoritative maintainer relationship, including requests by the employee itself. Rechecks active consumer, instance ownership, retained approved version, current policy and optimistic preference/consumer versions transactionally. Deny or forced selection returns409 CONNECTOR_POLICY_LOCKED without overwriting the original choice. Unavailable authority returns503. Role grants do not lock preferences. For an organization-managed connector, a preference can be retained without access, but its effective decision is disabled with authorization_required until an effective role grants it. Persists preference, audit and durable publication intent atomically. No inline personal credentials or grant creation; disabling retains credentials. Response distinguishes persistence from native enforcement and consumer adoption. No automatic retry after uncertain acknowledgement.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PreferenceWrite'
+      responses:
+        '200':
+          description: Persisted choice and authoritative decision with independent runtime observation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EffectiveConnector'
+        default:
+          $ref: '#/components/responses/Problem'
+    patch:
+      tags:
+        - Connector Consumers
+      operationId: updateConsumerPersonalConnector
+      description: Rewrites an owner-scoped entry. Only the companion owner or the digital employee's maintainer may mutate it; organization entries are read-only here. A changed endpoint or authentication mode requires a new secret, because the sealed ciphertext is bound to the destination. An unchanged mode may omit the secret and retain custody.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PersonalConnectorPatch'
+      responses:
+        '200':
+          description: Updated entry with its current decision projection.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EffectiveConnector'
+        default:
+          $ref: '#/components/responses/Problem'
+    delete:
+      tags:
+        - Connector Consumers
+      operationId: deleteConsumerPersonalConnector
+      description: Removes an owner-scoped entry and its sealed credential. Organization entries are never deleted through this route.
+      responses:
+        '204':
+          description: Entry retired and custody removed.
+        default:
+          $ref: '#/components/responses/Problem'
+  /aep/v1/connector-consumers/{consumerId}/connectors/{connectorId}/test:
+    parameters:
+      - $ref: '#/components/parameters/ConsumerId'
+      - $ref: '#/components/parameters/ConnectorId'
+      - $ref: '#/components/parameters/ProtocolVersion'
+      - $ref: '#/components/parameters/RequestId'
+    post:
+      tags:
+        - Connector Consumers
+      operationId: testConsumerPersonalConnector
+      description: Probes a saved personal connector using its sealed credential. The result is stored as observation only and never changes the desired preference. Saved probes require the same owner or maintainer relationship as a write.
+      responses:
+        '200':
+          description: Probe outcome and the refreshed decision projection.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PersonalConnectorTestResult'
+        default:
+          $ref: '#/components/responses/Problem'
+  /aep/v1/connector-consumers/{consumerId}/connectors/{connectorId}/preference:
+    parameters:
+      - $ref: '#/components/parameters/ConsumerId'
+      - $ref: '#/components/parameters/ConnectorId'
+      - $ref: '#/components/parameters/ProtocolVersion'
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/ExpectedPreferenceVersion'
+      - $ref: '#/components/parameters/ExpectedConsumerVersion'
+    delete:
+      tags:
+        - Connector Consumers
+      operationId: resetConnectorPreference
+      description: Uses the same active, authoritative self or role-plus-maintainer boundary as PUT. Clears only the personal choice and pinned version, not any role grant or administrator rule. Allowed under deny/forced policy because those rules still determine the response. Requires positive current preference and consumer versions; absent/reset choices or stale versions return409 VERSION_CONFLICT. Persists reset=true, enabled=false, connectorVersion=null and the next version on the same identity, with audit and durable access intent atomically. Subsequent GET keeps this reset history so reselection cannot reuse version zero or an old version. Not a native revocation/adoption acknowledgement. No body or automatic retry.
+      responses:
+        '200':
+          description: Cleared choice and current policy decision; forced loading may remain enabled.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EffectiveConnector'
+        default:
+          $ref: '#/components/responses/Problem'
+  /aep/v1/connector-consumers/{consumerId}/connectors/{connectorId}/authorization:
+    parameters:
+      - $ref: '#/components/parameters/ConsumerId'
+      - $ref: '#/components/parameters/ConnectorId'
+      - $ref: '#/components/parameters/ProtocolVersion'
+      - $ref: '#/components/parameters/RequestId'
+    get:
+      tags:
+        - Connector Consumers
+      operationId: getPersonalConnectorAuthorization
+      description: Return only the caller's authorization status, never tokens or a claim of runtime adoption.
+      responses:
+        '200':
+          description: Current personal authorization status.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PersonalConnectorAuthorization'
+        default:
+          $ref: '#/components/responses/Problem'
+    delete:
+      tags:
+        - Connector Consumers
+      operationId: disconnectPersonalConnectorAuthorization
+      description: Withdraw the caller's authorization; upstream revocation and runtime withdrawal are separately reported.
+      responses:
+        '200':
+          description: Withdrawal state, not an acknowledgement that every workload has observed it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PersonalConnectorAuthorization'
+        default:
+          $ref: '#/components/responses/Problem'
+  /aep/v1/connector-consumers/{consumerId}/connectors/{connectorId}/authorization/start:
+    parameters:
+      - $ref: '#/components/parameters/ConsumerId'
+      - $ref: '#/components/parameters/ConnectorId'
+      - $ref: '#/components/parameters/ProtocolVersion'
+      - $ref: '#/components/parameters/RequestId'
+    post:
+      tags:
+        - Connector Consumers
+      operationId: startPersonalConnectorAuthorization
+      description: Start a short-lived, session-bound PKCE authorization for the configured trusted provider; the browser cannot choose the provider URL.
+      responses:
+        '200':
+          description: User-facing provider authorization URL.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - authorizationUrl
+                properties:
+                  authorizationUrl:
+                    type: string
+                    format: uri
+        default:
+          $ref: '#/components/responses/Problem'
+  /aep/v1/connector-consumers/{consumerId}/connectors/{connectorId}/authorization/complete:
+    parameters:
+      - $ref: '#/components/parameters/ConsumerId'
+      - $ref: '#/components/parameters/ConnectorId'
+      - $ref: '#/components/parameters/ProtocolVersion'
+      - $ref: '#/components/parameters/RequestId'
+    post:
+      tags:
+        - Connector Consumers
+      operationId: completePersonalConnectorAuthorization
+      description: Consume a one-time state bound to the same authenticated session and exchange the provider code on the server.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+                - state
+                - code
+              properties:
+                state:
+                  type: string
+                  minLength: 1
+                  maxLength: 256
+                code:
+                  type: string
+                  minLength: 1
+                  maxLength: 2048
+      responses:
+        '200':
+          description: Stored personal authorization; runtime adoption is a separate state.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PersonalConnectorAuthorization'
+        default:
+          $ref: '#/components/responses/Problem'
+  /aep/v1/admin/connector-preferences/{preferenceId}:
+    parameters:
+      - name: preferenceId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/ProtocolVersion'
+      - $ref: '#/components/parameters/RequestId'
+    get:
+      tags:
+        - Connector Consumers
+      operationId: getConnectorPreferenceRecord
+      description: Requires connectors.read through roles. Returns versioned administrative reference metadata for an impact preference ID, including disabled, retired and reset records. Cross-deployment or absent IDs return404. Historical metadata is not proof of current runtime/source availability.
+      responses:
+        '200':
+          description: Secret-free retained reference metadata.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PreferenceRecord'
+        default:
+          $ref: '#/components/responses/Problem'
+    delete:
+      tags:
+        - Connector Consumers
+      operationId: clearConnectorPreferenceReference
+      description: Requires connectors.write through roles. Explicit administrative cleanup, not a grant, cascade or identity purge. Rechecks preference and consumer versions, deployment and catalog reference in one transaction. An enabled choice on an active non-retired consumer returns409 CONNECTOR_PREFERENCE_IN_USE; disable it through the normal ownership API first. Disabled choices or inactive/retired consumer references may be cleared without requiring a live runtime. Retains identity, increments version, sets reset=true/false loading/null pin, writes audit and durable access intent atomically. No policy is removed, native effect assumed, credential deleted or restore performed. Already-reset/stale versions return409 VERSION_CONFLICT. No body or automatic retry.
+      parameters:
+        - $ref: '#/components/parameters/ExpectedPreferenceVersion'
+        - $ref: '#/components/parameters/ExpectedConsumerVersion'
+      responses:
+        '204':
+          description: Business reference cleared; monotonic history and credentials retained.
+        default:
+          $ref: '#/components/responses/Problem'
+  /aep/v1/admin/connector-policy-simulation:
+    parameters:
+      - $ref: '#/components/parameters/ProtocolVersion'
+      - $ref: '#/components/parameters/RequestId'
+    get:
+      tags:
+        - Connector Consumers
+      operationId: simulateConnectorPolicy
+      description: Requires connectors.read through roles. Evaluates saved policy for an existing authoritative consumer in this deployment, using its effective subject and inherited memberships. No caller-provided role/team list, unsaved policy, grant, native call or publication side effect. Returns the same decision shape as consumer reads. Missing/cross-deployment IDs return404. Authority unavailable returns503. Simulation is not adoption.
+      parameters:
+        - name: consumerId
+          in: query
+          required: true
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 200
+        - name: connectorId
+          in: query
+          required: true
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 200
+      responses:
+        '200':
+          description: Authoritative secret-free simulation for an authorized administrator.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EffectiveConnector'
+        default:
+          $ref: '#/components/responses/Problem'
+  /aep/v1/admin/connector-access-targets/{operationId}/{consumerId}/retry:
+    parameters:
+      - name: operationId
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 200
+      - $ref: '#/components/parameters/ConsumerId'
+      - $ref: '#/components/parameters/ProtocolVersion'
+      - $ref: '#/components/parameters/RequestId'
+    post:
+      tags:
+        - Connector Consumers
+      operationId: retryBlockedConnectorAccess
+      description: Requires connectors.write through roles. Reopens one quarantined withdrawal target after an operator resolves the underlying native failure so the publisher can re-claim and reconcile it.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+                - reason
+              properties:
+                reason:
+                  type: string
+                  minLength: 1
+                  maxLength: 512
+      responses:
+        '200':
+          description: Blocked target reopened for retry
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - retried
+                properties:
+                  retried:
+                    type: boolean
+                    const: true
+        '400':
+          description: Invalid retry reason or malformed payload
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - error
+                properties:
+                  error:
+                    type: string
+        '404':
+          description: Blocked access target not found
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - error
+                properties:
+                  error:
+                    type: string
+        '409':
+          description: Target is not a retryable withdrawal blocker or is stale
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - error
+                properties:
+                  error:
+                    type: string
+        default:
+          $ref: '#/components/responses/Problem'
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  parameters:
+    ExpectedPreferenceVersion:
+      name: expectedVersion
+      in: query
+      required: true
+      schema:
+        $ref: '#/components/schemas/Revision'
+    ExpectedConsumerVersion:
+      name: expectedConsumerVersion
+      in: query
+      required: true
+      schema:
+        $ref: '#/components/schemas/Revision'
+    ConsumerId:
+      name: consumerId
+      in: path
+      required: true
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 200
+    ProtocolVersion:
+      name: X-AEP-Protocol-Version
+      in: header
+      required: true
+      schema:
+        type: string
+        const: '1.0'
+    RequestId:
+      name: X-Request-ID
+      in: header
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 200
+    Cursor:
+      name: cursor
+      in: query
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 2000
+    Limit:
+      name: limit
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 50
+    ConnectorId:
+      name: connectorId
+      in: path
+      required: true
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 200
+  responses:
+    Problem:
+      description: RFC9457. 400 INVALID_CONNECTOR_PREFERENCE/INVALID_CURSOR; 401 TOKEN_INVALID; 403 ACCESS_DENIED; 404 RESOURCE_NOT_FOUND; 409 VERSION_CONFLICT/CONNECTOR_POLICY_LOCKED/CONNECTOR_CONSUMER_INACTIVE/CONNECTOR_PREFERENCE_IN_USE; 426 PROTOCOL_VERSION_UNSUPPORTED; 503 CONNECTOR_DEPENDENCY_UNAVAILABLE. Details contain no upstream secrets, role lists or raw native errors.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+  schemas:
+    Problem:
+      type: object
+      required:
+        - type
+        - title
+        - status
+        - code
+      properties:
+        type:
+          type: string
+          format: uri
+        title:
+          type: string
+        status:
+          type: integer
+          minimum: 400
+          maximum: 599
+        detail:
+          type: string
+        code:
+          type: string
+        requestId:
+          type: string
+    ConnectorExecution:
+      type: object
+      additionalProperties: false
+      required:
+        - mode
+        - state
+        - consumerId
+        - consumerVersion
+        - selectionRevision
+      properties:
+        mode:
+          type: string
+          const: managed
+        state:
+          type: string
+          enum:
+            - ready
+            - pending
+        consumerId:
+          type: string
+          format: uuid
+        consumerVersion:
+          type: integer
+          minimum: 1
+          maximum: 9007199254740991
+        selectionRevision:
+          type: string
+          pattern: ^[a-f0-9]{64}$
+    ConnectorToolOperationWrite:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - kind
+        - expectedConsumerVersion
+        - expectedSelectionRevision
+        - toolName
+        - arguments
+      properties:
+        id:
+          type: string
+          format: uuid
+        kind:
+          type: string
+          enum:
+            - list
+            - call
+        expectedConsumerVersion:
+          type: integer
+          minimum: 1
+          maximum: 9007199254740991
+        expectedSelectionRevision:
+          type: string
+          pattern: ^[a-f0-9]{64}$
+        toolName:
+          type:
+            - string
+            - 'null'
+          minLength: 1
+          maxLength: 200
+        arguments:
+          type:
+            - object
+            - 'null'
+          additionalProperties: true
+    ConnectorToolOperation:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - consumerId
+        - kind
+        - state
+        - selectionRevision
+        - createdAt
+        - deadlineAt
+        - result
+        - failureCode
+      properties:
+        id:
+          type: string
+          format: uuid
+        consumerId:
+          type: string
+          format: uuid
+        kind:
+          type: string
+          enum:
+            - list
+            - call
+        state:
+          type: string
+          enum:
+            - queued
+            - running
+            - completed
+            - failed
+            - cancelled
+            - unknown
+        selectionRevision:
+          type: string
+          pattern: ^[a-f0-9]{64}$
+        createdAt:
+          type: string
+          format: date-time
+        deadlineAt:
+          type: string
+          format: date-time
+        result:
+          type:
+            - object
+            - 'null'
+          additionalProperties: true
+        failureCode:
+          type:
+            - string
+            - 'null'
+          maxLength: 100
+    ConnectorAdoptionReceipt:
+      type: object
+      additionalProperties: false
+      required:
+        - deploymentId
+        - consumerId
+        - sourceUid
+        - configDigest
+        - selectionRevision
+        - runtimeId
+        - sequence
+        - observedAt
+        - toolsDigest
+        - signature
+      properties:
+        deploymentId:
+          type: string
+          minLength: 1
+          maxLength: 80
+          pattern: ^[A-Za-z0-9_.:-]+$
+        consumerId:
+          type: string
+          format: uuid
+        sourceUid:
+          type: string
+          minLength: 1
+          maxLength: 200
+          pattern: ^[A-Za-z0-9_.:-]+$
+        configDigest:
+          type: string
+          pattern: ^[a-f0-9]{64}$
+        selectionRevision:
+          type: string
+          pattern: ^[a-f0-9]{64}$
+        runtimeId:
+          type: string
+          pattern: ^[a-f0-9-]{36}$
+        sequence:
+          type: integer
+          minimum: 1
+          maximum: 9007199254740991
+        observedAt:
+          type: string
+          format: date-time
+        toolsDigest:
+          type: string
+          pattern: ^[a-f0-9]{64}$
+        signature:
+          type: string
+          pattern: ^[A-Za-z0-9_-]{86}$
+    Revision:
+      type: integer
+      minimum: 1
+      maximum: 9007199254740991
+    Consumer:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - version
+        - kind
+        - displayName
+        - subjectUserId
+        - access
+        - active
+      properties:
+        id:
+          type: string
+          minLength: 1
+          maxLength: 200
+        version:
+          $ref: '#/components/schemas/Revision'
+        kind:
+          type: string
+          enum:
+            - companion
+            - employee
+        displayName:
+          type: string
+          maxLength: 200
+        rosterName:
+          type: string
+          maxLength: 30
+          description: Companion roster slot name inside its PersonalWorkspace, the same value as the workspace spec.companions[].name. Empty for employee consumers. Read-only; use it to map this registration back to the exact companion instead of matching the mutable display name.
+        subjectUserId:
+          type: string
+          minLength: 1
+          maxLength: 200
+          description: 'Effective policy identity: authoritative human owner for a companion, active AEP agent identity for an employee; never the maintainer''s identity substituted for the employee. Not a resource access grant.'
+        access:
+          type: string
+          enum:
+            - owner
+            - self
+            - maintainer
+        active:
+          type: boolean
+      description: Read-only server registration verified against authoritative governance inventory. ID binds deployment, source instance UID and companion roster entry or employee identity. Delete/recreate must not reuse the ID, even for the same display name. Reassignment/deactivation invalidates version and native credentials before a replacement may become ready.
+    ConsumerPage:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+        - nextCursor
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/Consumer'
+        nextCursor:
+          type:
+            - string
+            - 'null'
+    PreferenceFields:
+      type: object
+      required:
+        - enabled
+        - connectorVersion
+      properties:
+        enabled:
+          type: boolean
+        connectorVersion:
+          type:
+            - integer
+            - 'null'
+          minimum: 1
+          maximum: 9007199254740991
+          description: Null follows current approved catalog; integer pins an approved retained snapshot.
+    Preference:
+      unevaluatedProperties: false
+      allOf:
+        - $ref: '#/components/schemas/PreferenceFields'
+        - type: object
+          required:
+            - version
+            - updatedAt
+          properties:
+            version:
+              $ref: '#/components/schemas/Revision'
+            updatedAt:
+              type: string
+              format: date-time
+            reset:
+              type: boolean
+              description: Explicitly cleared choice, not an active business reference. Omission means false. Identity and monotonically increasing version remain to reject stale writes after reselection.
+      if:
+        required:
+          - reset
+        properties:
+          reset:
+            const: true
+      then:
+        properties:
+          enabled:
+            const: false
+          connectorVersion:
+            type: 'null'
+    EffectiveConnector:
+      type: object
+      additionalProperties: false
+      required:
+        - consumerId
+        - consumerVersion
+        - connectorId
+        - catalogVersion
+        - decisionRevision
+        - available
+        - enabled
+        - forced
+        - selectedVersion
+        - reason
+        - matchedPolicyIds
+        - matchedPoliciesTruncated
+        - preference
+        - runtime
+      allOf:
+        - if:
+            properties:
+              available:
+                const: false
+          then:
+            properties:
+              enabled:
+                const: false
+              selectedVersion:
+                type: 'null'
+        - if:
+            properties:
+              enabled:
+                const: true
+          then:
+            properties:
+              selectedVersion:
+                type: integer
+                minimum: 1
+                maximum: 9007199254740991
+      properties:
+        consumerId:
+          type: string
+          minLength: 1
+          maxLength: 200
+        consumerVersion:
+          $ref: '#/components/schemas/Revision'
+        connectorId:
+          type: string
+          minLength: 1
+          maxLength: 200
+        connectorName:
+          type: string
+          minLength: 1
+          maxLength: 200
+        catalogVersion:
+          $ref: '#/components/schemas/Revision'
+        decisionRevision:
+          type: string
+          minLength: 1
+          maxLength: 200
+          description: Opaque revision binding all authoritative inputs and instance identity; not a bearer token.
+        available:
+          type: boolean
+        enabled:
+          type: boolean
+        forced:
+          type: boolean
+        selectedVersion:
+          type:
+            - integer
+            - 'null'
+          minimum: 1
+          maximum: 9007199254740991
+        reason:
+          type: string
+          enum:
+            - default_available
+            - personal_enabled
+            - personal_disabled
+            - forced_enabled
+            - administrator_denied
+            - catalog_disabled
+            - consumer_inactive
+            - version_unavailable
+            - policy_conflict
+            - authorization_required
+        matchedPolicyIds:
+          type: array
+          maxItems: 100
+          uniqueItems: true
+          items:
+            type: string
+            minLength: 1
+            maxLength: 200
+        matchedPoliciesTruncated:
+          type: boolean
+        preference:
+          oneOf:
+            - $ref: '#/components/schemas/Preference'
+            - type: 'null'
+          description: Stored personal choice survives administrator overrides. Null means no preference history. reset=true preserves the version while clearing the choice; default policy applies and no preference reference remains. Reset never overrides deny or forced policy.
+        runtime:
+          type: object
+          additionalProperties: false
+          required:
+            - state
+            - observedRevision
+            - observedAt
+          if:
+            properties:
+              state:
+                enum:
+                  - published
+                  - adopted
+          then:
+            properties:
+              observedRevision:
+                type: string
+                minLength: 1
+                maxLength: 200
+              observedAt:
+                type: string
+                format: date-time
+          properties:
+            state:
+              type: string
+              enum:
+                - unavailable
+                - pending
+                - published
+                - adopted
+                - failed
+            observedRevision:
+              type:
+                - string
+                - 'null'
+              maxLength: 200
+            observedAt:
+              type:
+                - string
+                - 'null'
+              format: date-time
+          description: Independent observed state. Published requires native readback; adopted additionally requires the actual consumer acknowledgement for this decision revision. Historical observations must retain their original revision/time. Missing observers mean unavailable, never assumed ready. No native token or execution URL is returned.
+        endpoint:
+          type: string
+          maxLength: 2000
+          description: Personal entries return the full HTTPS endpoint for the owner's editor; organization entries return scheme and host only.
+        authMode:
+          type: string
+          enum:
+            - none
+            - bearer
+            - header
+        headerName:
+          type: string
+          maxLength: 200
+        toolCount:
+          type: integer
+          minimum: 0
+          maximum: 10000
+        lastTestedAt:
+          type:
+            - string
+            - 'null'
+          format: date-time
+        lastTestStatus:
+          oneOf:
+            - type: string
+              enum:
+                - success
+                - failed
+            - type: 'null'
+        organizationManaged:
+          type: boolean
+          description: True when the entry belongs to the shared catalog and is read-only here.
+      description: Secret-free backend decision for this consumer. available describes policy availability, enabled the desired loading decision, neither grants protected data access. Denied/inactive/conflicting/unavailable versions set available=false, enabled=false, selectedVersion=null. Loading an organization-managed connector requires an allow grant through the subject's effective roles, even for credential-free MCP. No grant returns authorization_required. Forced enable or a personal preference cannot replace it, nor bypass downstream Skill/credential role authorization. The current approved version is enabled by default for an authorized consumer without a personal choice or override. Personal connectors require an explicit opt-in from the authorized consumer. Matched rule truncation affects explanation only, never evaluation.
+    EffectiveConnectorPage:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+        - nextCursor
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/EffectiveConnector'
+        nextCursor:
+          type:
+            - string
+            - 'null'
+    PersonalConnectorWrite:
+      type: object
+      additionalProperties: false
+      required:
+        - connectorName
+        - endpoint
+        - authMode
+      properties:
+        connectorName:
+          type: string
+          minLength: 1
+          maxLength: 200
+        assetId:
+          type: string
+          readOnly: true
+          description: Managed asset association; absent for ordinary connectors.
+        assetType:
+          type: string
+          readOnly: true
+          description: Managed asset type for asset MCP classification.
+        endpoint:
+          type: string
+          format: uri
+          pattern: ^https://
+          description: Public HTTPS MCP endpoint; no userinfo, query or fragment.
+        authMode:
+          type: string
+          enum:
+            - none
+            - bearer
+            - header
+        token:
+          type: string
+          maxLength: 8192
+          writeOnly: true
+          description: Bearer token. Sealed server-side and never returned.
+        headerName:
+          type: string
+          minLength: 1
+          maxLength: 200
+        headerValue:
+          type: string
+          maxLength: 8192
+          writeOnly: true
+          description: Custom header value. Sealed server-side and never returned.
+      allOf:
+        - if:
+            properties:
+              authMode:
+                const: bearer
+            required:
+              - authMode
+          then:
+            required:
+              - token
+            properties:
+              token:
+                type: string
+                minLength: 1
+                maxLength: 8192
+                writeOnly: true
+        - if:
+            properties:
+              authMode:
+                const: header
+            required:
+              - authMode
+          then:
+            required:
+              - headerName
+              - headerValue
+            properties:
+              headerName:
+                type: string
+                minLength: 1
+                maxLength: 200
+              headerValue:
+                type: string
+                minLength: 1
+                maxLength: 8192
+                writeOnly: true
+      description: Owner-scoped MCP entry. The owner is the authenticated human for a companion, or the digital employee's maintainer. No role grant is created.
+    PersonalConnectorTestResult:
+      type: object
+      additionalProperties: false
+      required:
+        - ok
+        - toolCount
+        - message
+      properties:
+        ok:
+          type: boolean
+        toolCount:
+          type: integer
+          minimum: 0
+          maximum: 10000
+        message:
+          type: string
+          maxLength: 500
+        connector:
+          $ref: '#/components/schemas/EffectiveConnector'
+          description: Present on a saved-connector probe, absent on a draft probe.
+    PreferenceWrite:
+      unevaluatedProperties: false
+      allOf:
+        - $ref: '#/components/schemas/PreferenceFields'
+        - type: object
+          required:
+            - expectedVersion
+            - expectedConsumerVersion
+          properties:
+            expectedVersion:
+              type: integer
+              minimum: 0
+              maximum: 9007199254740991
+              description: Zero creates only when no preference history exists; after reset use the retained positive version.
+            expectedConsumerVersion:
+              $ref: '#/components/schemas/Revision'
+    PersonalConnectorPatch:
+      type: object
+      additionalProperties: false
+      required:
+        - connectorName
+        - endpoint
+        - authMode
+      properties:
+        connectorName:
+          type: string
+          minLength: 1
+          maxLength: 200
+        endpoint:
+          type: string
+          format: uri
+          pattern: ^https://
+        authMode:
+          type: string
+          enum:
+            - none
+            - bearer
+            - header
+        token:
+          type: string
+          maxLength: 8192
+          writeOnly: true
+        headerName:
+          type: string
+          minLength: 1
+          maxLength: 200
+        headerValue:
+          type: string
+          maxLength: 8192
+          writeOnly: true
+      description: Omitting token/headerValue retains the stored secret while the endpoint and authentication mode are unchanged. A moved endpoint or changed mode requires the new value.
+    PersonalConnectorAuthorization:
+      type: object
+      additionalProperties: false
+      required:
+        - state
+        - runtimeState
+      properties:
+        state:
+          type: string
+          enum:
+            - disconnected
+            - connected
+            - reconnect_required
+            - withdrawal_pending
+        runtimeState:
+          type: string
+          enum:
+            - unavailable
+            - pending
+            - ready
+    PreferenceRecord:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - consumerId
+        - consumerVersion
+        - connectorId
+        - consumerActive
+        - consumerRetired
+        - preference
+      properties:
+        id:
+          type: string
+          format: uuid
+        consumerId:
+          type: string
+          format: uuid
+        consumerVersion:
+          $ref: '#/components/schemas/Revision'
+        connectorId:
+          type: string
+          minLength: 1
+          maxLength: 200
+        consumerActive:
+          type: boolean
+        consumerRetired:
+          type: boolean
+        preference:
+          $ref: '#/components/schemas/Preference'
+      description: Role-protected administrative reference metadata, including retained retired consumers and reset history. No account details, sources, credentials or native tokens. Does not imply current source freshness.

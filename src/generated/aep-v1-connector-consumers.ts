@@ -358,6 +358,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/aep/v1/admin/connector-access-targets/{operationId}/{consumerId}/retry": {
+        parameters: {
+            query?: never;
+            header: {
+                "X-AEP-Protocol-Version": components["parameters"]["ProtocolVersion"];
+                "X-Request-ID"?: components["parameters"]["RequestId"];
+            };
+            path: {
+                operationId: string;
+                consumerId: components["parameters"]["ConsumerId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Requires connectors.write through roles. Reopens one quarantined withdrawal target after an operator resolves the underlying native failure so the publisher can re-claim and reconcile it. */
+        post: operations["retryBlockedConnectorAccess"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -434,6 +457,8 @@ export interface components {
             /** @enum {string} */
             kind: "companion" | "employee";
             displayName: string;
+            /** @description Companion roster slot name inside its PersonalWorkspace, the same value as the workspace spec.companions[].name. Empty for employee consumers. Read-only; use it to map this registration back to the exact companion instead of matching the mutable display name. */
+            rosterName?: string;
             /** @description Effective policy identity: authoritative human owner for a companion, active AEP agent identity for an employee; never the maintainer's identity substituted for the employee. Not a resource access grant. */
             subjectUserId: string;
             /** @enum {string} */
@@ -1215,6 +1240,75 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EffectiveConnector"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    retryBlockedConnectorAccess: {
+        parameters: {
+            query?: never;
+            header: {
+                "X-AEP-Protocol-Version": components["parameters"]["ProtocolVersion"];
+                "X-Request-ID"?: components["parameters"]["RequestId"];
+            };
+            path: {
+                operationId: string;
+                consumerId: components["parameters"]["ConsumerId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Blocked target reopened for retry */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @constant */
+                        retried: true;
+                    };
+                };
+            };
+            /** @description Invalid retry reason or malformed payload */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                    };
+                };
+            };
+            /** @description Blocked access target not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                    };
+                };
+            };
+            /** @description Target is not a retryable withdrawal blocker or is stale */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                    };
                 };
             };
             default: components["responses"]["Problem"];

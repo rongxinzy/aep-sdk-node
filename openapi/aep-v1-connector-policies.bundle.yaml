@@ -1,0 +1,414 @@
+openapi: 3.1.0
+info:
+  title: AEP connector policy API
+  version: 1.0.0
+  description: Additive policy contract. Administrative persistence is separate from consumer evaluation and native enforcement. Only role-subject allow rules grant connector access through effective roles, including team inheritance. Absence fails closed, including credential-free MCP. User/team/enterprise deny and force rules only restrict or force selection within that access. Union all matching denies, then forced selection (user > team > enterprise), personal choice, then the current approved version by default. At the winning forced rank, different version selections fail closed as conflict; equal selections coalesce. Current catalog disablement overrides all pins. The backend evaluates authoritative identities, inherited membership and current policy. Clients must not implement this decision themselves.
+  license:
+    name: Apache 2.0
+    identifier: Apache-2.0
+servers:
+  - url: /
+security:
+  - bearerAuth: []
+tags:
+  - name: Connector Policies
+paths:
+  /aep/v1/admin/connector-policies:
+    parameters:
+      - $ref: '#/components/parameters/ProtocolVersion'
+      - $ref: '#/components/parameters/RequestId'
+    get:
+      tags:
+        - Connector Policies
+      operationId: listConnectorPolicies
+      description: Requires connectors.read through roles. Deployment-scoped, stable ID order; intersect filters. Opaque cursor binds deployment and all filters. Invalid or mismatched cursor returns 400. No personal configuration.
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+        - name: connectorId
+          in: query
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 200
+        - name: subjectKind
+          in: query
+          schema:
+            type: string
+            enum:
+              - enterprise
+              - team
+              - user
+              - role
+        - name: subjectId
+          in: query
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 200
+          description: Requires subjectKind team, user or role; forbidden for enterprise.
+      responses:
+        '200':
+          description: Persisted policy metadata, not publication or runtime enforcement.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConnectorPolicyPage'
+        default:
+          $ref: '#/components/responses/Problem'
+    post:
+      tags:
+        - Connector Policies
+      operationId: createConnectorPolicy
+      description: Requires connectors.write through roles. Server owns ID/version and deployment; validates catalog, retained approved version and subject. Allow requires an existing role subject and null connectorVersion. Forced selection requires an effective role grant. Writes atomically record policy, audit and durable publication intent. Acknowledgement proves persistence only, not native enforcement or caller adoption. Never retries an uncertain acknowledgement automatically.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConnectorPolicyWrite'
+      responses:
+        '201':
+          description: Persisted policy, not an execution credential.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConnectorPolicy'
+        default:
+          $ref: '#/components/responses/Problem'
+  /aep/v1/admin/connector-policies/{policyId}:
+    parameters:
+      - $ref: '#/components/parameters/ProtocolVersion'
+      - $ref: '#/components/parameters/RequestId'
+      - name: policyId
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 200
+    get:
+      tags:
+        - Connector Policies
+      operationId: getConnectorPolicy
+      description: Requires connectors.read; missing and cross-deployment IDs return identical 404.
+      responses:
+        '200':
+          description: Current persisted policy.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConnectorPolicy'
+        default:
+          $ref: '#/components/responses/Problem'
+    put:
+      tags:
+        - Connector Policies
+      operationId: updateConnectorPolicy
+      description: 'Requires connectors.write and expectedVersion; stale writes return 409. Subject and connector are immutable: create a new rule to change them. Atomically records audit and durable publication intent. Existing personal choices and encrypted credentials remain stored. Historical team allow rules can be read or deleted. Saving a deny does not itself prove previously issued native handles are blocked.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConnectorPolicyUpdate'
+      responses:
+        '200':
+          description: Persisted replacement with incremented version.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConnectorPolicy'
+        default:
+          $ref: '#/components/responses/Problem'
+    delete:
+      tags:
+        - Connector Policies
+      operationId: deleteConnectorPolicy
+      description: Requires connectors.write and expectedVersion. Removes this rule with audit and durable publication intent; other matching rules remain in force. Deleting a role grant removes access unless another effective role still grants it. Removing an availability override restores the preserved personal choice only within remaining authorization. 204 means persisted deletion, not runtime convergence. No cascade to personal configuration/credentials; no automatic retry.
+      parameters:
+        - name: expectedVersion
+          in: query
+          required: true
+          schema:
+            $ref: '#/components/schemas/Revision'
+      responses:
+        '204':
+          description: Rule removed and publication intent durably recorded.
+        default:
+          $ref: '#/components/responses/Problem'
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  responses:
+    Problem:
+      description: RFC 9457. 400 INVALID_CONNECTOR_POLICY; 401 TOKEN_INVALID; 403 ACCESS_DENIED; 404 RESOURCE_NOT_FOUND; 409 VERSION_CONFLICT; 426 PROTOCOL_VERSION_UNSUPPORTED; 503 CONNECTOR_DEPENDENCY_UNAVAILABLE. No credentials, raw native responses or upstream bodies in details.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+  parameters:
+    ProtocolVersion:
+      name: X-AEP-Protocol-Version
+      in: header
+      required: true
+      schema:
+        type: string
+        const: '1.0'
+    RequestId:
+      name: X-Request-ID
+      in: header
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 200
+    Cursor:
+      name: cursor
+      in: query
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 2000
+    Limit:
+      name: limit
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 50
+  schemas:
+    Problem:
+      type: object
+      required:
+        - type
+        - title
+        - status
+        - code
+      properties:
+        type:
+          type: string
+          format: uri
+        title:
+          type: string
+        status:
+          type: integer
+          minimum: 400
+          maximum: 599
+        detail:
+          type: string
+        code:
+          type: string
+        requestId:
+          type: string
+    EnterpriseSubject:
+      type: object
+      additionalProperties: false
+      required:
+        - kind
+      properties:
+        kind:
+          const: enterprise
+    TeamSubject:
+      type: object
+      additionalProperties: false
+      required:
+        - kind
+        - id
+      properties:
+        kind:
+          const: team
+        id:
+          type: string
+          minLength: 1
+          maxLength: 200
+      description: Team in the authenticated deployment.
+    UserSubject:
+      type: object
+      additionalProperties: false
+      required:
+        - kind
+        - id
+      properties:
+        kind:
+          const: user
+        id:
+          type: string
+          minLength: 1
+          maxLength: 200
+    AvailabilitySubject:
+      oneOf:
+        - $ref: '#/components/schemas/EnterpriseSubject'
+        - $ref: '#/components/schemas/TeamSubject'
+        - $ref: '#/components/schemas/UserSubject'
+      description: Restriction/forced-availability selector. The server validates active subjects and inherited memberships in the authenticated deployment; browser-provided role/team lists are forbidden.
+    AvailabilityRule:
+      type: object
+      required:
+        - connectorId
+        - subject
+        - effect
+        - connectorVersion
+        - reason
+      if:
+        properties:
+          effect:
+            const: deny
+      then:
+        properties:
+          connectorVersion:
+            type: 'null'
+      properties:
+        connectorId:
+          type: string
+          minLength: 1
+          maxLength: 200
+        subject:
+          $ref: '#/components/schemas/AvailabilitySubject'
+        effect:
+          type: string
+          enum:
+            - deny
+            - force_enable
+        connectorVersion:
+          type:
+            - integer
+            - 'null'
+          minimum: 1
+          maximum: 9007199254740991
+          description: Null follows the current approved catalog version. A pin identifies a retained, approved immutable catalog snapshot, not a remote revision label or native gateway ID. Deny always covers every version.
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 1000
+          description: User-visible explanation; no secrets or upstream error bodies.
+    RoleSubject:
+      type: object
+      additionalProperties: false
+      required:
+        - kind
+        - id
+      properties:
+        kind:
+          const: role
+        id:
+          type: string
+          minLength: 1
+          maxLength: 200
+      description: Existing role in the authenticated deployment; resolved through authoritative effective membership.
+    AccessGrantRule:
+      type: object
+      required:
+        - connectorId
+        - subject
+        - effect
+        - connectorVersion
+        - reason
+      properties:
+        connectorId:
+          type: string
+          minLength: 1
+          maxLength: 200
+        subject:
+          $ref: '#/components/schemas/RoleSubject'
+        effect:
+          const: allow
+        connectorVersion:
+          type: 'null'
+          description: Access covers approved versions and cannot pin a version.
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 1000
+          description: User-visible explanation without secrets.
+      description: Resource access granted to an effective role, including roles inherited through teams. A grant does not lock personal choices or replace downstream Skill/credential authorization.
+    PolicyRule:
+      oneOf:
+        - $ref: '#/components/schemas/AvailabilityRule'
+        - $ref: '#/components/schemas/AccessGrantRule'
+    LegacyTeamGrantRule:
+      type: object
+      required:
+        - connectorId
+        - subject
+        - effect
+        - connectorVersion
+        - reason
+      description: Historical team grant returned for inspection and deletion. It confers no access.
+      properties:
+        connectorId:
+          type: string
+          minLength: 1
+          maxLength: 200
+        subject:
+          $ref: '#/components/schemas/TeamSubject'
+        effect:
+          const: allow
+        connectorVersion:
+          type: 'null'
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 1000
+    Revision:
+      type: integer
+      minimum: 1
+      maximum: 9007199254740991
+    ConnectorPolicy:
+      unevaluatedProperties: false
+      allOf:
+        - oneOf:
+            - $ref: '#/components/schemas/PolicyRule'
+            - $ref: '#/components/schemas/LegacyTeamGrantRule'
+        - type: object
+          required:
+            - id
+            - version
+            - createdAt
+            - updatedAt
+          properties:
+            id:
+              type: string
+              minLength: 1
+              maxLength: 200
+            version:
+              $ref: '#/components/schemas/Revision'
+            createdAt:
+              type: string
+              format: date-time
+            updatedAt:
+              type: string
+              format: date-time
+    ConnectorPolicyPage:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+        - nextCursor
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/ConnectorPolicy'
+        nextCursor:
+          type:
+            - string
+            - 'null'
+    ConnectorPolicyWrite:
+      unevaluatedProperties: false
+      allOf:
+        - $ref: '#/components/schemas/PolicyRule'
+    ConnectorPolicyUpdate:
+      unevaluatedProperties: false
+      allOf:
+        - $ref: '#/components/schemas/PolicyRule'
+        - type: object
+          required:
+            - expectedVersion
+          properties:
+            expectedVersion:
+              $ref: '#/components/schemas/Revision'

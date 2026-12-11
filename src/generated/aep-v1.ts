@@ -183,6 +183,55 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/aep/v1/user/entitlements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Returns the deployment's effective license status, enabled enterprise module map, capacity limits, and live seat/session/digital-employee usage. */
+        get: operations["getUserEntitlements"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/aep/v1/user/profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getOwnUserProfile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["updateOwnUserProfile"];
+        trace?: never;
+    };
+    "/aep/v1/user/profiles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listUserProfiles"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/aep/v1/user/heartbeat": {
         parameters: {
             query?: never;
@@ -667,6 +716,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/aep/v1/admin/identity-sources/{sourceId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** @description Requires the identity.write permission (or a full administrator). Updates an external identity source display name, plaintext adapter config, or enabled state. config MUST NOT contain secret values. */
+        patch: operations["updateIdentitySource"];
+        trace?: never;
+    };
+    "/aep/v1/admin/identity-sources/{sourceId}/secret": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** @description Requires the identity.write permission (or a full administrator). Write-only endpoint that seals and stores external identity provider secret material (such as OIDC clientSecret or WeCom corpSecret) in the encrypted credential store bound to this identity source. */
+        put: operations["putIdentitySourceSecret"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/aep/v1/admin/identity-sources/{sourceId}/sync": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Requires the identity.write permission (or a full administrator). Triggers a directory synchronization against an identity source whose adapter implements directory sync (for example, WeCom). Aligns user mappings, optionally provisions local accounts, and disables mappings for removed or deactivated upstream members. */
+        post: operations["syncIdentitySource"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/aep/v1/admin/identity-sources/{sourceId}/mappings": {
         parameters: {
             query?: never;
@@ -866,6 +966,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/aep/v1/admin/skills/{skillId}/versions/{version}/purge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Destroys a version: deletes the row and the stored package. Only a draft
+         *     or a withdrawn version can be purged; a published version must be
+         *     withdrawn first. This is irreversible, so it requires force=true.
+         */
+        post: operations["purgeSkillVersion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/aep/v1/admin/skills/{skillId}/installations": {
         parameters: {
             query?: never;
@@ -1003,6 +1124,23 @@ export interface paths {
             cookie?: never;
         };
         get: operations["listLicenses"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/aep/v1/admin/licenses/current": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Returns the active deployment license status, module entitlements, capacity limits, live usage summary, and persisted license record when present. */
+        get: operations["getCurrentLicense"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1273,6 +1411,8 @@ export interface paths {
         /**
          * @description Runs the type's connectivity and authentication probe and stores the health outcome; distinguishes unreachable from auth_failed and never echoes credential material.
          *
+         *     SSH requires a trusted spec.hostKeyFingerprint. Missing or invalid configuration returns 400 INVALID_ASSET_SPEC. A different server key is recorded as unreachable before SSH user authentication.
+         *
          *     The probe obeys the deployment-wide execution kill switch, re-read at this entry
          *     before any credential is resolved or SSH session is opened: while halted the call
          *     returns 403 `ASSET_EXECUTION_HALTED` and nothing is probed. A caller that checked
@@ -1329,7 +1469,11 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Runs one governed capability invocation as a declared subject on behalf of a requester. Execution honors the deployment-wide kill switch, the asset status, the binding and its allowlist, and writes an execution audit row. */
+        /**
+         * @description Runs one governed capability invocation as a declared subject on behalf of a requester. Execution honors the deployment-wide kill switch, the asset status, the binding and its allowlist, and writes an execution audit row.
+         *
+         *     SSH requires a trusted spec.hostKeyFingerprint. Missing or invalid configuration returns 400 INVALID_ASSET_SPEC. A different server key returns 502 ASSET_ENDPOINT_FAILED before SSH user authentication.
+         */
         post: operations["executeAsset"];
         delete?: never;
         options?: never;
@@ -1373,6 +1517,23 @@ export interface paths {
         head?: never;
         /** @description Partial update; typeId is immutable. Omitted fields keep their stored values. */
         patch: operations["updateAsset"];
+        trace?: never;
+    };
+    "/aep/v1/admin/assets/{assetId}/unlinked-printer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** @description Requires assets.write. Deletes a printer without a live managed connector, checking the association inside the delete transaction. */
+        delete: operations["deleteUnlinkedPrinter"];
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/aep/v1/admin/assets/{assetId}/bindings": {
@@ -1671,6 +1832,58 @@ export interface paths {
          * @description Legacy status. Operator mode returns 503 LEGACY_GATEWAY_PUBLICATION_DISABLED; read revision-specific data-plane publication conditions instead.
          */
         get: operations["getGatewayLimitsStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/aep/v1/admin/model-gateway/security": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** get Gateway AI Security Policy */
+        get: operations["getGatewaySecurityPolicy"];
+        /** update Gateway AI Security Policy */
+        put: operations["putGatewaySecurityPolicy"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/aep/v1/admin/model-gateway/security/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** publish Gateway AI Security Policy */
+        post: operations["publishGatewaySecurityPolicy"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/aep/v1/admin/model-gateway/security/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** get Gateway AI Security Status */
+        get: operations["getGatewaySecurityStatus"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1987,96 +2200,6 @@ export interface components {
             currentPassword: string;
             newPassword: string;
         };
-        GatewayNativeLimitPluginsStatus: {
-            nativeGatewayEnabled: boolean;
-            /** @enum {string} */
-            mode: "official_default" | "partial_override" | "custom_override" | "unobserved";
-            requestDigest: string | null;
-            tokenDigest: string | null;
-            dataPlaneObserved: boolean;
-            runtimeVerified: boolean;
-        };
-        GatewayAISecurityPluginsStatus: {
-            dataMaskingEnabled: boolean;
-            securityGuardEnabled: boolean;
-            /** @enum {string} */
-            dataMaskingMode: "official_default" | "custom_override" | "unobserved";
-            dataMaskingDigest: string | null;
-            /** @enum {string} */
-            securityGuardMode: "official_default" | "custom_override" | "unobserved";
-            securityGuardDigest: string | null;
-            runtimeVerified: boolean;
-        };
-        GatewayDataMaskingReplaceRule: {
-            regex: string;
-            /** @enum {string} */
-            type: "replace" | "hash";
-            value?: string;
-            restore?: boolean;
-        };
-        GatewayDataMaskingConfig: {
-            enabled: boolean;
-            /** @enum {string} */
-            failStrategy?: "FAIL_OPEN" | "FAIL_CLOSE";
-            systemDeny?: boolean;
-            denyCode?: number;
-            denyMessage?: string;
-            denyWords?: string[];
-            builtinRules?: ("phone" | "email" | "id_card" | "bank_card" | "api_key")[];
-            customRules?: components["schemas"]["GatewayDataMaskingReplaceRule"][];
-        };
-        GatewaySecurityGuardConfig: {
-            enabled: boolean;
-            /** @enum {string} */
-            failStrategy?: "FAIL_OPEN" | "FAIL_CLOSE";
-            serviceName?: string;
-            servicePort?: number;
-            serviceHost?: string;
-            /** @enum {string} */
-            action?: "MultiModalGuard" | "TextModerationPlus";
-            accessKeyCredentialId?: string | null;
-            secretKeyCredentialId?: string | null;
-            checkRequest?: boolean;
-            checkResponse?: boolean;
-            requestCheckService?: string;
-            responseCheckService?: string;
-            /** @enum {string} */
-            contentModerationLevelBar?: "max" | "high" | "medium" | "low";
-            /** @enum {string} */
-            promptAttackLevelBar?: "max" | "high" | "medium" | "low";
-            /** @enum {string} */
-            sensitiveDataLevelBar?: "S4" | "S3" | "S2" | "S1";
-            /** @enum {string} */
-            riskAction?: "block" | "mask";
-            denyCode?: number;
-            denyMessage?: string;
-            timeoutMs?: number;
-        };
-        GatewaySecurityPolicy: {
-            version: number;
-            dataMasking: components["schemas"]["GatewayDataMaskingConfig"];
-            securityGuard: components["schemas"]["GatewaySecurityGuardConfig"];
-            /** Format: date-time */
-            updatedAt: string | null;
-        };
-        GatewaySecurityPolicyWrite: {
-            expectedVersion: number;
-            dataMasking: components["schemas"]["GatewayDataMaskingConfig"];
-            securityGuard: components["schemas"]["GatewaySecurityGuardConfig"];
-        };
-        GatewaySecurityPublication: {
-            revision: string;
-            /** Format: date-time */
-            publishedAt: string;
-            dataMasking: components["schemas"]["GatewayDataMaskingConfig"];
-            securityGuard: components["schemas"]["GatewaySecurityGuardConfig"];
-        };
-        GatewaySecurityStatus: {
-            /** @enum {string} */
-            state: "unpublished" | "pending" | "applied" | "error";
-            revision: string | null;
-            runtimeVerified: boolean;
-        };
         GatewayCapabilities: {
             sources: {
                 prometheus: boolean;
@@ -2087,9 +2210,7 @@ export interface components {
             dimensions: ("model" | "route" | "user" | "team" | "role")[];
             metrics: string[];
             unsupported: string[];
-            /** @description Observed native request/token limit WasmPlugin digest posture reported by the gateway operator. Present in operator mode when DeploymentConfig is observed for this deployment. runtimeVerified remains false because ECDS digest verification does not prove live Redis/Wasm fail-closed execution. */
             nativeLimitPlugins?: components["schemas"]["GatewayNativeLimitPluginsStatus"];
-            /** @description Observed AI security WasmPlugin digest posture (ai-data-masking / ai-security-guard) reported by the gateway operator. runtimeVerified remains strictly false. */
             aiSecurityPlugins?: components["schemas"]["GatewayAISecurityPluginsStatus"];
         };
         GatewayNativeResult: {
@@ -2187,12 +2308,12 @@ export interface components {
             enabled: boolean;
             /** Format: uri-reference */
             endpoint: string;
-            /** @description Ordered backup upstream endpoints for Envoy priority failover (omitted when empty). */
+            /** @description Ordered backup upstream base URLs rendered as Envoy priority 1..N failover endpoints. */
             fallbackEndpoints?: string[];
-            /** @description Ordered backup catalog model IDs for cross-model fallback on openai-compatible routes (omitted when empty). */
+            /** @description Ordered cross-model fallback target IDs for openai-compatible routes. */
             fallbackModels?: string[];
-            /** @description HTTP status codes triggering cross-model fallback (omitted when empty). */
-            fallbackStatusCodes?: number[];
+            /** @description Upstream HTTP status codes triggering cross-model fallback. */
+            fallbackStatusCodes?: (429 | 500 | 502 | 503 | 504)[];
             upstreamModel: string;
             /**
              * @description Wire protocol the gateway serves for this route. openai-compatible routes render through the ai-proxy WasmPlugin; anthropic and openai-realtime routes render as self-contained EnvoyFilter passthroughs with a per-model path prefix. An openai-realtime route must have upstreamModel equal to modelId and must leave providerType empty.
@@ -2296,7 +2417,7 @@ export interface components {
             /** @description Models present in both sets whose route fields differ from the catalog-derived route. */
             mismatched: {
                 modelId: string;
-                fields: ("enabled" | "endpoint" | "upstreamModel" | "protocol" | "providerType" | "credentialRef" | "capabilities" | "clientCredentialRef" | "insecureSkipTlsVerify" | "fallbackEndpoints" | "fallbackCredentialRefs" | "fallbackModels" | "fallbackStatusCodes")[];
+                fields: ("enabled" | "endpoint" | "upstreamModel" | "protocol" | "providerType" | "capabilities" | "credentialRef" | "clientCredentialRef" | "insecureSkipTlsVerify" | "fallbackEndpoints" | "fallbackCredentialRefs" | "fallbackModels" | "fallbackStatusCodes")[];
             }[];
         };
         JsonWebKeySet: {
@@ -2429,6 +2550,26 @@ export interface components {
             /** @description Model identifiers authorized for this deployment entitlement. */
             modelScopes: string[];
         };
+        UserProfileAvatar: {
+            /** @enum {string} */
+            kind: "default" | "preset" | "upload";
+            value?: string;
+        };
+        UserProfileStatus: {
+            emoji?: string;
+            text?: string;
+            /** Format: date-time */
+            expiresAt?: string | null;
+        };
+        UserProfile: {
+            userId: string;
+            nickname: string;
+            bio: string;
+            avatar: components["schemas"]["UserProfileAvatar"];
+            status: components["schemas"]["UserProfileStatus"] | null;
+            /** Format: date-time */
+            updatedAt?: string;
+        };
         User: {
             id: string;
             displayName: string;
@@ -2439,6 +2580,7 @@ export interface components {
              * @enum {string}
              */
             kind: "human" | "agent";
+            profile?: components["schemas"]["UserProfile"];
         };
         CurrentIdentity: {
             user: components["schemas"]["User"];
@@ -2459,6 +2601,49 @@ export interface components {
             detail?: string;
             code: string;
             requestId?: string;
+        };
+        LicenseLimits: {
+            maxSeats: number | null;
+            maxConcurrentSessions: number | null;
+            maxDigitalEmployees: number | null;
+        };
+        LicenseUsage: {
+            activeSeats: number;
+            activeSessions: number;
+            activeDigitalEmployees: number;
+        };
+        UserEntitlements: {
+            licensed: boolean;
+            enforced: boolean;
+            /** @enum {string} */
+            status: "unlicensed" | "enterprise-active" | "enterprise-grace" | "enterprise-expired";
+            edition: string | null;
+            licenseId: string | null;
+            customerId: string | null;
+            deploymentId: string;
+            /** Format: date-time */
+            issuedAt: string | null;
+            /** Format: date-time */
+            expiresAt: string | null;
+            /** Format: date-time */
+            graceEndsAt: string | null;
+            features: string[];
+            modules: {
+                [key: string]: boolean;
+            };
+            limits: components["schemas"]["LicenseLimits"] | null;
+            usage: components["schemas"]["LicenseUsage"];
+        };
+        UserProfileUpdateRequest: {
+            nickname?: string;
+            bio?: string;
+            avatar?: components["schemas"]["UserProfileAvatar"];
+            status?: components["schemas"]["UserProfileStatus"] | null;
+        };
+        UserProfileBatchResponse: {
+            profiles: {
+                [key: string]: components["schemas"]["UserProfile"];
+            };
         };
         HeartbeatRequest: {
             lastControlEventCursor?: string | null;
@@ -3056,6 +3241,33 @@ export interface components {
                 [key: string]: unknown;
             };
         };
+        UpdateIdentitySourceRequest: {
+            displayName?: string;
+            /** @description Connector settings as a plain JSON object. MUST NOT contain secret keys. */
+            config?: {
+                [key: string]: unknown;
+            };
+            enabled?: boolean;
+        };
+        PutIdentitySourceSecretRequest: {
+            clientSecret?: string;
+            corpSecret?: string;
+        };
+        SyncIdentitySourceRequest: {
+            /** @default false */
+            autoCreateUsers: boolean;
+            /** @default true */
+            disableMissing: boolean;
+        };
+        SyncIdentitySourceResponse: {
+            sourceId: string;
+            fetched: number;
+            linked: number;
+            updated: number;
+            createdUsers: number;
+            disabled: number;
+            skipped: number;
+        };
         IdentityMapping: {
             sourceId: string;
             /** @enum {string} */
@@ -3348,6 +3560,9 @@ export interface components {
             items: components["schemas"]["License"][];
             nextCursor: string | null;
         };
+        CurrentLicense: components["schemas"]["UserEntitlements"] & {
+            license: components["schemas"]["License"] | null;
+        };
         LicenseClaims: {
             licenseId: string;
             customerId: string;
@@ -3541,6 +3756,8 @@ export interface components {
         /** @description One managed object in the asset catalog. Credentials appear as references only. */
         Asset: {
             id: string;
+            /** @description In admin asset list responses for printers, the managed connector ID or null when no live association exists. */
+            readonly connectorId?: string | null;
             typeId: string;
             name: string;
             description?: string | null;
@@ -3548,7 +3765,7 @@ export interface components {
             locationId?: string | null;
             ownerUserId?: string | null;
             undertakers?: components["schemas"]["AssetUndertaker"][];
-            /** @description Type-specific connection parameters validated by the type registry. */
+            /** @description Type-specific connection parameters validated by the type registry. For ssh_server, hostKeyFingerprint is the trusted OpenSSH SHA256 host key fingerprint used by probes and execution. */
             spec: Record<string, never>;
             /** @description Credential references into the AEP credential store; the "default" key names the connection credential. */
             credentialRefs?: Record<string, never>;
@@ -3581,7 +3798,7 @@ export interface components {
             locationId?: string;
             ownerUserId?: string;
             undertakers?: components["schemas"]["AssetUndertaker"][];
-            /** @description Type-specific connection parameters; validated against the registry for the typeId. */
+            /** @description Type-specific connection parameters validated by the registry. Supply hostKeyFingerprint for ssh_server assets before probing or executing commands. */
             spec: Record<string, never>;
             /** @description References a server-only credential by id under "default". */
             credentialRefs?: Record<string, never>;
@@ -3654,7 +3871,7 @@ export interface components {
             locationId?: string;
             ownerUserId?: string;
             undertakers?: components["schemas"]["AssetUndertaker"][];
-            /** @description Full replacement; must satisfy the type's validation as a whole. */
+            /** @description Full replacement, validated as a whole. Include hostKeyFingerprint in ssh_server specs to enable SSH connections. */
             spec?: Record<string, never>;
             credentialRefs?: Record<string, never>;
             capabilitiesOverride?: {
@@ -3685,19 +3902,30 @@ export interface components {
             /** Format: date-time */
             expiresAt?: string;
         };
+        /** @description Nonnegative exact decimal amount per one million tokens; zero is explicitly free, absence is unknown. */
+        ModelTokenPrice: string;
+        ModelPriceConfiguration: {
+            /** @description Three-letter currency code; no currency conversion is performed. */
+            currency: string;
+            inputPricePerMillionTokens: components["schemas"]["ModelTokenPrice"];
+            outputPricePerMillionTokens: components["schemas"]["ModelTokenPrice"];
+            cachedInputPricePerMillionTokens?: components["schemas"]["ModelTokenPrice"];
+            /** @description Optional operator-supplied pricing reference or note, displayed as plain text. */
+            source?: string;
+        };
         AdminModel: components["schemas"]["UserModel"] & {
-            credentialId?: string | null;
-            /** @description Ordered backup upstream credential IDs for multi-API-key rotation on openai-compatible routes (max 16). Returned as [] when unset; credential IDs only, never secrets. */
-            fallbackCredentialIds?: string[];
-            /** @description Ordered backup upstream endpoints for Envoy priority failover (max 16). Returned as [] when unset. */
+            /** @description Ordered backup upstream base URLs configured for Envoy priority failover. */
             fallbackEndpoints?: string[];
-            /** @description Ordered backup catalog model IDs for cross-model fallback on openai-compatible routes (max 8). Returned as [] when unset. */
+            /** @description Ordered cross-model fallback target IDs for openai-compatible routes. */
             fallbackModels?: string[];
-            /** @description HTTP status codes triggering cross-model fallback (subset of 429, 500, 502, 503, 504). Returned as [] when unset. */
-            fallbackStatusCodes?: number[];
-            /** @description Optional read-only FinOps unit pricing configuration for this model; null when unset. Managed via GET/PUT /aep/v1/admin/models/{modelId}/pricing. */
+            /** @description Upstream HTTP status codes triggering cross-model fallback. */
+            fallbackStatusCodes?: (429 | 500 | 502 | 503 | 504)[];
+            /** @description Optional administrator-maintained reference pricing (managed via PUT /aep/v1/admin/models/{modelId}/pricing). Null when unset; never fabricated as zero. */
             readonly pricing?: components["schemas"]["ModelPriceConfiguration"] | null;
-            /** @description Disables upstream TLS certificate and SAN verification when explicitly opted out by an administrator. Defaults to false. */
+            credentialId?: string | null;
+            /** @description Ordered backup provider credential IDs pooled alongside credentialId on openai-compatible routes. */
+            fallbackCredentialIds?: string[];
+            /** @description Whether upstream TLS certificate and SAN verification is disabled for this model. */
             insecureSkipTlsVerify?: boolean;
             /** @description Credential a caller must present to reach this model's gateway routes. The catalog stores the reference only; the key itself is projected to a Secret and inlined into the gateway's key-auth rule at render time, so it never enters the desired state or this response. Null means the model is reachable without a caller key. */
             clientCredentialId?: string | null;
@@ -3733,28 +3961,28 @@ export interface components {
              * @description Upstream endpoint. It must not embed credentials: a URL carrying userinfo is rejected with 400 INVALID_MODEL, and secrets belong in credentialId. openai-realtime endpoints are the provider base URL to which /realtime is appended (for example https://api.openai.com/v1). A rerank endpoint is a versioned service base (for example https://provider.example/v1 or https://provider.example/api/paas/v4) to which /rerank is appended; a bare host or a path already ending in /rerank is rejected with 400 INVALID_MODEL.
              */
             endpoint?: string;
-            /** @description Ordered backup upstream endpoints for Envoy priority failover (max 16). Each must be an absolute http(s) URL matching the primary endpoint scheme, with valid host/port, no userinfo/query/fragment, and no duplicate host:port across primary and fallbacks. */
+            /** @description Ordered backup upstream base URLs used for Envoy priority failover (priority 1..N after the primary endpoint at priority 0). Must be distinct absolute http(s) URLs matching the primary scheme without userinfo, query, or fragment. At most 16 entries. */
             fallbackEndpoints?: string[];
-            /** @description Ordered backup catalog model IDs for cross-model fallback (max 8, openai-compatible only, no self-reference, duplicates, or cycles). */
+            /** @description Ordered cross-model fallback target IDs in the same deployment for openai-compatible routes. Must reference existing openai-compatible models and form an acyclic graph. At most 8 entries. */
             fallbackModels?: string[];
-            /** @description HTTP status codes triggering cross-model fallback (allowed: 429, 500, 502, 503, 504; requires non-empty fallbackModels). */
-            fallbackStatusCodes?: number[];
+            /** @description Upstream HTTP status codes triggering cross-model fallback (subset of 429, 500, 502, 503, 504). Requires non-empty fallbackModels. */
+            fallbackStatusCodes?: (429 | 500 | 502 | 503 | 504)[];
             /** @description Upstream model identifier. On openai-realtime and rerank creation, a nonempty value supplies the exact catalog model id, preserving dots and case. If omitted, the displayName slug is used. Realtime forwards the model in an unrewritten query and rerank in an unrewritten request body, so in both cases the stored upstream equals the catalog id. */
             upstreamModel?: string;
             localModelRef?: string;
             credentialId?: string | null;
-            /** @description Ordered backup upstream credential IDs for multi-API-key rotation (max 16). Allowed only for openai-compatible protocol when primary credentialId is set; each item must be distinct from primary and deduplicated. */
+            /** @description Ordered backup provider credential IDs pooled alongside credentialId (rendered into Higress ai-proxy apiTokens for multi-key rotation on openai-compatible routes). Requires credentialId, only supported for openai-compatible models, max 16 distinct entries. */
             fallbackCredentialIds?: string[];
             /** @description Credential a caller must present to reach this model's gateway routes. It must be an enabled, server-only api_key credential: the control plane projects it to a Secret and the gateway inlines it into its key-auth rule. Null leaves the model reachable without a caller key. */
             clientCredentialId?: string | null;
-            /** @description Disables upstream TLS certificate and SAN verification when explicitly opted out by an administrator. Defaults to false. */
-            insecureSkipTlsVerify?: boolean;
             /** @description Descriptive capability tags. openai-realtime models must include realtime-audio; other protocols must not. A rerank model must include rerank, must not include text, and must be openai-compatible with a versioned service base endpoint; the first violation returns 400 INVALID_MODEL. */
             capabilities: string[];
             reasoningCompatibility?: components["schemas"]["ModelReasoningCompatibility"];
             contextWindow?: number;
             isDefault: boolean;
             enabled: boolean;
+            /** @description Disables upstream TLS certificate and SAN verification when explicitly opted out by an administrator. Defaults to false. */
+            insecureSkipTlsVerify?: boolean;
         };
         /** @description Partial model update. protocol and id are immutable; every patched field is re-checked against the post-update row, so adding the rerank capability to a row whose protocol, endpoint or upstreamModel does not satisfy the rerank contract returns 400 INVALID_MODEL, as does patching an openai-realtime or rerank model's upstreamModel away from its id. */
         AdminModelPatch: {
@@ -3764,39 +3992,28 @@ export interface components {
              * @description Upstream endpoint. It must not embed credentials: a URL carrying userinfo is rejected with 400 INVALID_MODEL, and secrets belong in credentialId. openai-realtime endpoints are the provider base URL to which /realtime is appended; a rerank endpoint is a versioned service base to which /rerank is appended.
              */
             endpoint?: string;
-            /** @description Ordered backup upstream endpoints for Envoy priority failover (max 16). Pass [] to clear. */
+            /** @description Ordered backup upstream base URLs for Envoy priority failover. Pass an empty array [] to clear. At most 16 entries. */
             fallbackEndpoints?: string[];
-            /** @description Ordered backup catalog model IDs for cross-model fallback (max 8, openai-compatible only). Pass [] to clear. */
+            /** @description Ordered cross-model fallback target IDs for openai-compatible models. Pass [] to clear. At most 8 entries. */
             fallbackModels?: string[];
-            /** @description HTTP status codes triggering cross-model fallback (429, 500, 502, 503, 504). Pass [] to clear. */
-            fallbackStatusCodes?: number[];
+            /** @description Upstream HTTP status codes triggering cross-model fallback (subset of 429, 500, 502, 503, 504). Pass [] to clear. */
+            fallbackStatusCodes?: (429 | 500 | 502 | 503 | 504)[];
             /** @description Upstream model identifier. An openai-realtime or rerank model cannot be patched to a value other than its id: neither wire forwards a rewritten model string, so a divergent value would leave the model reachable only by its catalog id and green on a direct upstream probe. */
             upstreamModel?: string;
             localModelRef?: string;
             credentialId?: string | null;
-            /** @description Ordered backup upstream credential IDs for multi-API-key rotation (max 16). Allowed only for openai-compatible protocol when primary credentialId is set. Pass [] to clear. */
+            /** @description Ordered backup provider credential IDs pooled alongside credentialId on openai-compatible models. Pass an empty array [] to clear. At most 16 distinct entries. */
             fallbackCredentialIds?: string[];
             /** @description Credential a caller must present to reach this model's gateway routes. It must be an enabled, server-only api_key credential: the control plane projects it to a Secret and the gateway inlines it into its key-auth rule. Null removes the caller-key requirement. */
             clientCredentialId?: string | null;
-            /** @description Disables upstream TLS certificate and SAN verification when explicitly opted out by an administrator. Defaults to false. */
-            insecureSkipTlsVerify?: boolean;
             /** @description Descriptive capability tags. Adding rerank requires the row to be openai-compatible with a versioned service base endpoint and no text capability; otherwise the PATCH returns 400 INVALID_MODEL. */
             capabilities?: string[];
             reasoningCompatibility?: components["schemas"]["ModelReasoningCompatibility"] | null;
             contextWindow?: number;
             isDefault?: boolean;
             enabled?: boolean;
-        };
-        /** @description Nonnegative exact decimal amount per one million tokens; zero is explicitly free, absence is unknown. */
-        ModelTokenPrice: string;
-        ModelPriceConfiguration: {
-            /** @description Three-letter currency code; no currency conversion is performed. */
-            currency: string;
-            inputPricePerMillionTokens: components["schemas"]["ModelTokenPrice"];
-            outputPricePerMillionTokens: components["schemas"]["ModelTokenPrice"];
-            cachedInputPricePerMillionTokens?: components["schemas"]["ModelTokenPrice"];
-            /** @description Optional operator-supplied pricing reference or note, displayed as plain text. */
-            source?: string;
+            /** @description Disables upstream TLS certificate and SAN verification when explicitly opted out by an administrator. Defaults to false. */
+            insecureSkipTlsVerify?: boolean;
         };
         ModelPricing: {
             modelId: string;
@@ -3809,6 +4026,7 @@ export interface components {
             pricing: components["schemas"]["ModelPriceConfiguration"] | null;
             expectedVersion: number;
         };
+        /** @description Existing assignment subject. Historical user and team grants remain readable so they can be revoked explicitly. */
         ModelSubject: {
             /** @enum {string} */
             type: "user" | "role" | "team";
@@ -3832,9 +4050,15 @@ export interface components {
             assignments: components["schemas"]["ModelAssignment"][];
             nextCursor: string | null;
         };
+        /** @description New model access is granted through roles only. */
+        ModelSubjectWrite: {
+            /** @enum {string} */
+            type: "role";
+            id: string;
+        };
         ModelAssignmentWrite: {
             modelId: string;
-            subject: components["schemas"]["ModelSubject"];
+            subject: components["schemas"]["ModelSubjectWrite"];
             /**
              * Format: date-time
              * @description Temporary grant that stops authorizing at this time.
@@ -3857,13 +4081,35 @@ export interface components {
             sessionId: string;
             modelScopes: string[];
         };
+        /** @description Observed native request/token limit WasmPlugin digest posture reported by the gateway operator. Present in operator mode when DeploymentConfig is observed for this deployment. runtimeVerified remains false because ECDS digest verification does not prove live Redis/Wasm fail-closed execution. */
+        GatewayNativeLimitPluginsStatus: {
+            nativeGatewayEnabled: boolean;
+            /** @enum {string} */
+            mode: "official_default" | "partial_override" | "custom_override" | "unobserved";
+            requestDigest: string | null;
+            tokenDigest: string | null;
+            dataPlaneObserved: boolean;
+            runtimeVerified: boolean;
+        };
+        /** @description Observed AI data-masking and security-guard WasmPlugin digest posture reported by the gateway operator. runtimeVerified remains false. */
+        GatewayAISecurityPluginsStatus: {
+            dataMaskingEnabled: boolean;
+            securityGuardEnabled: boolean;
+            /** @enum {string} */
+            dataMaskingMode: "official_default" | "custom_override" | "unobserved";
+            dataMaskingDigest: string | null;
+            /** @enum {string} */
+            securityGuardMode: "official_default" | "custom_override" | "unobserved";
+            securityGuardDigest: string | null;
+            runtimeVerified: boolean;
+        };
         /** @enum {string} */
         GatewayMetricDefinitionId: "ai_input_tokens" | "ai_output_tokens" | "ai_usage_completed_calls" | "ai_detected_failures" | "ai_usage_mean_first_token_duration" | "ai_usage_mean_service_duration" | "gateway_log_input_tokens" | "gateway_log_output_tokens" | "gateway_access_requests" | "gateway_http_errors" | "gateway_log_mean_first_token_duration" | "gateway_log_mean_service_duration" | "gateway_log_p95_first_token_duration" | "gateway_log_p99_first_token_duration" | "gateway_log_p95_service_duration" | "gateway_log_p99_service_duration" | "gateway_log_mean_tpot" | "estimated_model_cost" | "envoy_downstream_qps" | "envoy_upstream_qps" | "envoy_downstream_non_5xx_ratio" | "envoy_upstream_non_5xx_ratio" | "authorizer_http_requests";
         /** @description Query metadata, not calculated telemetry. Counters are per-lookback-window values, not totals for the complete selected period. AEP does not aggregate returned points. */
         GatewayMetricDefinition: {
             id: components["schemas"]["GatewayMetricDefinitionId"];
             /** @enum {string} */
-            unit: "tokens" | "requests" | "milliseconds" | "milliseconds_per_token" | "currency" | "requests_per_second" | "ratio";
+            unit: "tokens" | "requests" | "milliseconds" | "milliseconds_per_token" | "requests_per_second" | "ratio" | "currency";
             /** @enum {string} */
             aggregation: "counter_increase" | "log_count" | "log_sum" | "counter_rate_mean" | "log_mean" | "log_quantile_p95" | "log_quantile_p99" | "log_tpot_mean" | "estimated_cost" | "instantaneous_rate" | "non_5xx_ratio";
             /** @description Native query lookback; 120 for rate queries, otherwise the requested step (default 60). Distinct from the output sampling interval. */
@@ -3882,6 +4128,76 @@ export interface components {
                 [key: string]: unknown;
             };
             definition: components["schemas"]["GatewayMetricDefinition"];
+        };
+        GatewayDataMaskingReplaceRule: {
+            regex: string;
+            /** @enum {string} */
+            type: "replace" | "hash";
+            value?: string;
+            restore?: boolean;
+        };
+        GatewayDataMaskingConfig: {
+            enabled: boolean;
+            /** @enum {string} */
+            failStrategy?: "FAIL_OPEN" | "FAIL_CLOSE";
+            systemDeny?: boolean;
+            denyCode?: number;
+            denyMessage?: string;
+            denyWords?: string[];
+            builtinRules?: ("phone" | "email" | "id_card" | "bank_card" | "api_key")[];
+            customRules?: components["schemas"]["GatewayDataMaskingReplaceRule"][];
+        };
+        GatewaySecurityGuardConfig: {
+            enabled: boolean;
+            /** @enum {string} */
+            failStrategy?: "FAIL_OPEN" | "FAIL_CLOSE";
+            serviceName?: string;
+            servicePort?: number;
+            serviceHost?: string;
+            /** @enum {string} */
+            action?: "MultiModalGuard" | "TextModerationPlus";
+            accessKeyCredentialId?: string | null;
+            secretKeyCredentialId?: string | null;
+            checkRequest?: boolean;
+            checkResponse?: boolean;
+            requestCheckService?: string;
+            responseCheckService?: string;
+            /** @enum {string} */
+            contentModerationLevelBar?: "max" | "high" | "medium" | "low";
+            /** @enum {string} */
+            promptAttackLevelBar?: "max" | "high" | "medium" | "low";
+            /** @enum {string} */
+            sensitiveDataLevelBar?: "S4" | "S3" | "S2" | "S1";
+            /** @enum {string} */
+            riskAction?: "block" | "mask";
+            denyCode?: number;
+            denyMessage?: string;
+            timeoutMs?: number;
+        };
+        GatewaySecurityPolicy: {
+            version: number;
+            dataMasking: components["schemas"]["GatewayDataMaskingConfig"];
+            securityGuard: components["schemas"]["GatewaySecurityGuardConfig"];
+            /** Format: date-time */
+            updatedAt: string | null;
+        };
+        GatewaySecurityPolicyWrite: {
+            expectedVersion: number;
+            dataMasking: components["schemas"]["GatewayDataMaskingConfig"];
+            securityGuard: components["schemas"]["GatewaySecurityGuardConfig"];
+        };
+        GatewaySecurityPublication: {
+            revision: string;
+            /** Format: date-time */
+            publishedAt: string;
+            dataMasking: components["schemas"]["GatewayDataMaskingConfig"];
+            securityGuard: components["schemas"]["GatewaySecurityGuardConfig"];
+        };
+        GatewaySecurityStatus: {
+            /** @enum {string} */
+            state: "unpublished" | "pending" | "applied" | "error";
+            revision: string | null;
+            runtimeVerified: boolean;
         };
         /** @description One deployment-level runtime setting with its override and resolution state. */
         DeploymentSettingValue: {
@@ -4425,6 +4741,100 @@ export interface operations {
                     "application/json": components["schemas"]["CurrentIdentity"];
                 };
             };
+            401: components["responses"]["Problem-2"];
+        };
+    };
+    getUserEntitlements: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Effective deployment license entitlements and live usage */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserEntitlements"];
+                };
+            };
+            401: components["responses"]["Problem-2"];
+            500: components["responses"]["Problem-2"];
+        };
+    };
+    getOwnUserProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Current user customizable profile */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserProfile"];
+                };
+            };
+            401: components["responses"]["Problem-2"];
+        };
+    };
+    updateOwnUserProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UserProfileUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description Updated user profile */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserProfile"];
+                };
+            };
+            400: components["responses"]["Problem-2"];
+            401: components["responses"]["Problem-2"];
+        };
+    };
+    listUserProfiles: {
+        parameters: {
+            query?: {
+                /** @description Comma-separated user IDs (up to 100) within the caller deployment. */
+                ids?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Batch map of user profiles keyed by userId */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserProfileBatchResponse"];
+                };
+            };
+            400: components["responses"]["Problem-2"];
             401: components["responses"]["Problem-2"];
         };
     };
@@ -5533,6 +5943,97 @@ export interface operations {
             409: components["responses"]["Problem"];
         };
     };
+    updateIdentitySource: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sourceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateIdentitySourceRequest"];
+            };
+        };
+        responses: {
+            /** @description Identity source updated */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IdentitySource"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    putIdentitySourceSecret: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sourceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PutIdentitySourceSecretRequest"];
+            };
+        };
+        responses: {
+            /** @description Identity source secret updated */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    syncIdentitySource: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sourceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["SyncIdentitySourceRequest"];
+            };
+        };
+        responses: {
+            /** @description Directory synchronization summary */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SyncIdentitySourceResponse"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
     listIdentityMappings: {
         parameters: {
             query?: {
@@ -5950,6 +6451,34 @@ export interface operations {
             404: components["responses"]["Problem-2"];
         };
     };
+    purgeSkillVersion: {
+        parameters: {
+            query: {
+                /** @description Confirms the destructive delete. */
+                force: true;
+            };
+            header?: never;
+            path: {
+                skillId: components["parameters"]["SkillId"];
+                version: components["parameters"]["Version"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Version purged */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Problem-2"];
+            404: components["responses"]["Problem-2"];
+            409: components["responses"]["Problem-2"];
+            503: components["responses"]["Problem-2"];
+        };
+    };
     listSkillInstallations: {
         parameters: {
             query?: {
@@ -6213,6 +6742,29 @@ export interface operations {
         requestBody?: never;
         responses: {
             200: components["responses"]["LicenseList"];
+        };
+    };
+    getCurrentLicense: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Active deployment license status and entitlements */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CurrentLicense"];
+                };
+            };
+            401: components["responses"]["Problem-2"];
+            403: components["responses"]["Problem-2"];
+            500: components["responses"]["Problem-2"];
         };
     };
     getLicense: {
@@ -6816,6 +7368,29 @@ export interface operations {
             404: components["responses"]["Problem-2"];
         };
     };
+    deleteUnlinkedPrinter: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                assetId: components["parameters"]["AssetId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Asset removed; bindings cascade */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: components["responses"]["Problem-2"];
+            404: components["responses"]["Problem-2"];
+            409: components["responses"]["Problem-2"];
+        };
+    };
     listAssetBindings: {
         parameters: {
             query?: {
@@ -7148,7 +7723,7 @@ export interface operations {
                 start: string;
                 end: string;
                 step?: number;
-                metric: "input_tokens" | "output_tokens" | "calls" | "failures" | "first_token_duration" | "service_duration" | "downstream_qps" | "upstream_qps" | "downstream_success_rate" | "upstream_success_rate" | "auth_requests";
+                metric: "input_tokens" | "output_tokens" | "calls" | "failures" | "first_token_duration" | "service_duration" | "p95_first_token_duration" | "p99_first_token_duration" | "p95_service_duration" | "p99_service_duration" | "mean_tpot" | "estimated_cost" | "downstream_qps" | "upstream_qps" | "downstream_success_rate" | "upstream_success_rate" | "auth_requests";
                 groupBy?: "none" | "model" | "route" | "user" | "team" | "role";
                 modelId?: string;
                 userId?: string;
@@ -7451,6 +8026,105 @@ export interface operations {
             404: components["responses"]["Problem"];
             409: components["responses"]["Problem"];
             422: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    getGatewaySecurityPolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Current AI data masking and security guard policy */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewaySecurityPolicy"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    putGatewaySecurityPolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GatewaySecurityPolicyWrite"];
+            };
+        };
+        responses: {
+            /** @description Saved AI security policy */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewaySecurityPolicy"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    publishGatewaySecurityPolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Published AI security snapshot */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewaySecurityPublication"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    getGatewaySecurityStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description AI security publication status */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewaySecurityStatus"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
             503: components["responses"]["Problem"];
         };
     };

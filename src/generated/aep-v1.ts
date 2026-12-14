@@ -857,6 +857,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/aep/v1/admin/data-scope/simulate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Requires the data_scope.read permission (or a full administrator). Atomically evaluates every active data-scope rule matching the target user (without pagination truncation) at simulateAt using precedence explicit_deny > exception_grant > management_scope > own_team_subtree. Read-only dry-run; emits no mutation side effects. */
+        post: operations["simulateDataScope"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/aep/v1/admin/skills": {
         parameters: {
             query?: never;
@@ -2767,6 +2784,12 @@ export interface components {
         SkillIdentifier: string;
         /** @description Portable Skill version identifier. It may be SemVer or another safe opaque version. */
         SkillVersionIdentifier: string;
+        /** @description Canonical lowercase capability tag (bare slug or namespace:value, <= 64 chars). */
+        CapabilityTag: string;
+        /** @description Admin-managed capability/governance tags (deduplicated and sorted server-side). */
+        CapabilityTags: components["schemas"]["CapabilityTag"][];
+        /** @description Server-derived read-only capability tags (never writable by clients). */
+        SystemCapabilityTags: components["schemas"]["CapabilityTag"][];
         SkillPackage: {
             /** Format: uri-reference */
             url: string;
@@ -2785,6 +2808,8 @@ export interface components {
             description?: string;
             version: components["schemas"]["SkillVersionIdentifier"];
             enabled: boolean;
+            tags?: components["schemas"]["CapabilityTags"];
+            systemTags?: components["schemas"]["SystemCapabilityTags"];
             package: components["schemas"]["SkillPackage"];
             reference: components["schemas"]["SkillReference"];
         };
@@ -2815,6 +2840,8 @@ export interface components {
             id: string;
             name: string;
             description: string;
+            tags?: components["schemas"]["CapabilityTags"];
+            systemTags?: components["schemas"]["SystemCapabilityTags"];
             versions: components["schemas"]["SkillCatalogVersion"][];
             /** @description The caller's own selections only. */
             bindings: components["schemas"]["SkillCatalogBinding"][];
@@ -2996,8 +3023,15 @@ export interface components {
             /** Format: date-time */
             updatedAt: string;
         };
+        PlatformUserListItem: components["schemas"]["PlatformUser"] & {
+            /**
+             * Format: date-time
+             * @description Present when includeLastLoginAt is true. Uses the creation time of the latest retained session, including revoked or expired sessions. Null means no retained session.
+             */
+            lastLoginAt?: string | null;
+        };
         PlatformUserPage: {
-            items: components["schemas"]["PlatformUser"][];
+            items: components["schemas"]["PlatformUserListItem"][];
             nextCursor?: string | null;
         };
         CreatePlatformUserRequest: {
@@ -3349,6 +3383,38 @@ export interface components {
             /** @description Reason recorded when a rule extends scope beyond the principal's own team subtree. */
             crossDepartmentReason?: string;
         };
+        DataScopeSimulationRequest: {
+            userId: string;
+            resourceKind: string;
+            resourceId: string;
+            /** Format: date-time */
+            simulateAt?: string | null;
+        };
+        SimulationTrailStep: {
+            gate: string;
+            /** @enum {string} */
+            outcome: "PASS" | "DENY" | "NEUTRAL";
+            detail: string;
+        };
+        DataScopeSimulationResponse: {
+            userId: string;
+            deploymentId: string;
+            resourceKind: string;
+            resourceId: string;
+            /** Format: date-time */
+            simulatedAt: string;
+            allowed: boolean;
+            /** @enum {string} */
+            decision: "ALLOWED" | "DENIED" | "NO_MATCHING_RULE";
+            reasonCode: string;
+            explicitDenyMatched: boolean;
+            matchedRule?: components["schemas"]["DataScopeRule"] | null;
+            effectiveOrgScope: string[];
+            ownTeamIds?: string[];
+            roleScope: string[];
+            context: components["schemas"]["RetrievalContext"];
+            evaluationTrail: components["schemas"]["SimulationTrailStep"][];
+        };
         SkillVersion: {
             /** @description Present on the upload response. */
             skillId?: string;
@@ -3375,6 +3441,8 @@ export interface components {
             description: string;
             /** @enum {string} */
             state: "active" | "withdrawn";
+            tags?: components["schemas"]["CapabilityTags"];
+            systemTags?: components["schemas"]["SystemCapabilityTags"];
             versions: components["schemas"]["SkillVersion"][];
             /** Format: date-time */
             createdAt: string;
@@ -3389,6 +3457,7 @@ export interface components {
         SkillWrite: {
             name: string;
             description: string;
+            tags?: components["schemas"]["CapabilityTags"];
             /** @description Optional 128-bit random key encoded as 32 lowercase hexadecimal characters. Reuse for retries of the same creation. */
             idempotencyKey?: string;
         };
@@ -3397,6 +3466,7 @@ export interface components {
             description?: string;
             /** @enum {string} */
             state?: "active" | "withdrawn";
+            tags?: components["schemas"]["CapabilityTags"];
         };
         SkillInstallation: {
             userId: string;
@@ -3502,6 +3572,8 @@ export interface components {
         AdminControlEventPage: {
             items: components["schemas"]["AdminControlEvent"][];
             nextCursor: string | null;
+            /** @description Filtered record count when requested on the first page. */
+            total?: number;
         };
         /** @enum {string} */
         DeliveryState: "pending" | "received" | "running" | "succeeded" | "failed" | "expired" | "superseded";
@@ -3525,6 +3597,8 @@ export interface components {
         DeliveryPage: {
             items: components["schemas"]["AdminDelivery"][];
             nextCursor: string | null;
+            /** @description Filtered record count when requested on the first page. */
+            total?: number;
         };
         License: {
             licenseId: string;
@@ -3607,6 +3681,8 @@ export interface components {
         EventSearchResult: {
             items: components["schemas"]["StoredEvent"][];
             nextCursor: string | null;
+            /** @description Filtered record count when requested on the first page. */
+            total?: number;
         };
         /** @enum {string} */
         AuthenticationAuditEventType: "login.succeeded" | "login.failed" | "login.throttled" | "password.changed";
@@ -3626,6 +3702,8 @@ export interface components {
         AuthenticationAuditPage: {
             items: components["schemas"]["AuthenticationAuditRecord"][];
             nextCursor: string | null;
+            /** @description Filtered record count when requested on the first page. */
+            total?: number;
         };
         AdminAuditRecord: {
             cursor: string;
@@ -3647,6 +3725,8 @@ export interface components {
         AdminAuditPage: {
             items: components["schemas"]["AdminAuditRecord"][];
             nextCursor: string | null;
+            /** @description Filtered record count when requested on the first page. */
+            total?: number;
             /** @description The created_at window actually applied to this page. after is null only when the caller bounded the range with createdBefore alone; before is null when the caller did not set an upper bound. */
             timeRange: {
                 /** Format: date-time */
@@ -5225,6 +5305,8 @@ export interface operations {
             query?: {
                 cursor?: components["parameters"]["Cursor"];
                 limit?: components["parameters"]["Limit-2"];
+                /** @description Include the latest retained session creation time for each listed user. */
+                includeLastLoginAt?: boolean;
             };
             header?: never;
             path?: never;
@@ -6045,6 +6127,7 @@ export interface operations {
         parameters: {
             query?: {
                 subjectType?: "user" | "team";
+                externalId?: string;
                 cursor?: components["parameters"]["Cursor"];
                 limit?: components["parameters"]["Limit-2"];
             };
@@ -6249,11 +6332,41 @@ export interface operations {
             404: components["responses"]["Problem"];
         };
     };
+    simulateDataScope: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DataScopeSimulationRequest"];
+            };
+        };
+        responses: {
+            /** @description Atomic server-side data-scope simulation result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataScopeSimulationResponse"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
     listSkills: {
         parameters: {
             query?: {
                 cursor?: components["parameters"]["Cursor"];
                 limit?: components["parameters"]["Limit-2"];
+                /** @description Filters Skills whose admin tags or systemTags contain this canonical capability tag. */
+                tag?: components["schemas"]["CapabilityTag"];
             };
             header?: never;
             path?: never;
@@ -6611,6 +6724,8 @@ export interface operations {
     listControlEvents: {
         parameters: {
             query?: {
+                /** @description Return the filtered total on the first page. */
+                includeTotal?: boolean;
                 cursor?: components["parameters"]["Cursor"];
                 limit?: components["parameters"]["Limit"];
                 type?: components["schemas"]["ControlEventType"];
@@ -6711,6 +6826,8 @@ export interface operations {
     listControlEventDeliveries: {
         parameters: {
             query?: {
+                /** @description Return the filtered total on the first page. */
+                includeTotal?: boolean;
                 cursor?: components["parameters"]["Cursor"];
                 limit?: components["parameters"]["Limit"];
                 state?: components["schemas"]["DeliveryState"];
@@ -6825,6 +6942,8 @@ export interface operations {
     searchEvents: {
         parameters: {
             query?: {
+                /** @description Return the filtered total on the first page. */
+                includeTotal?: boolean;
                 cursor?: components["parameters"]["Cursor"];
                 limit?: components["parameters"]["Limit-2"];
                 userId?: string;
@@ -6856,6 +6975,8 @@ export interface operations {
     listAuthenticationAudit: {
         parameters: {
             query?: {
+                /** @description Return the filtered total on the first page. */
+                includeTotal?: boolean;
                 cursor?: components["parameters"]["Cursor"];
                 limit?: components["parameters"]["Limit-2"];
                 eventType?: components["schemas"]["AuthenticationAuditEventType"];
@@ -6886,6 +7007,8 @@ export interface operations {
     listAdminAudit: {
         parameters: {
             query?: {
+                /** @description Return the filtered total on the first page. */
+                includeTotal?: boolean;
                 cursor?: components["parameters"]["Cursor"];
                 limit?: components["parameters"]["Limit-2"];
                 action?: string;

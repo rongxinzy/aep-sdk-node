@@ -2102,6 +2102,27 @@ components:
       minLength: 1
       maxLength: 128
       pattern: ^[A-Za-z0-9](?:[A-Za-z0-9._+-]{0,126}[A-Za-z0-9])?$
+    CapabilityTag:
+      type: string
+      minLength: 1
+      maxLength: 64
+      pattern: ^[a-z][a-z0-9-]{0,31}(:[a-z0-9][a-z0-9._-]{0,63})?$
+      description: Canonical lowercase capability tag (bare slug or namespace:value, <= 64 chars).
+    CapabilityTags:
+      type: array
+      maxItems: 20
+      uniqueItems: true
+      items:
+        $ref: '#/components/schemas/CapabilityTag'
+      description: Admin-managed capability/governance tags (deduplicated and sorted server-side).
+    SystemCapabilityTags:
+      type: array
+      readOnly: true
+      maxItems: 32
+      uniqueItems: true
+      items:
+        $ref: '#/components/schemas/CapabilityTag'
+      description: Server-derived read-only capability tags (never writable by clients).
     SkillPackage:
       type: object
       required:
@@ -2153,6 +2174,10 @@ components:
           $ref: '#/components/schemas/SkillVersionIdentifier'
         enabled:
           type: boolean
+        tags:
+          $ref: '#/components/schemas/CapabilityTags'
+        systemTags:
+          $ref: '#/components/schemas/SystemCapabilityTags'
         package:
           $ref: '#/components/schemas/SkillPackage'
         reference:

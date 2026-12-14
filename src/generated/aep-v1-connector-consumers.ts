@@ -469,6 +469,8 @@ export interface components {
             items: components["schemas"]["Consumer"][];
             nextCursor: string | null;
         };
+        /** @description Canonical lowercase capability tag (bare slug or namespace:value, <= 64 chars). Reserved system prefixes (sys:, system:, source:, kind:, auth:, asset:, asset-type:) are server-derived and rejected on client writes. */
+        CapabilityTag: string;
         PreferenceFields: {
             enabled: boolean;
             /** @description Null follows current approved catalog; integer pins an approved retained snapshot. */
@@ -480,6 +482,14 @@ export interface components {
             updatedAt: string;
             /** @description Explicitly cleared choice, not an active business reference. Omission means false. Identity and monotonically increasing version remain to reject stale writes after reselection. */
             reset?: boolean;
+        };
+        /** @description Admin-managed capability/governance tags (deduplicated and sorted server-side). */
+        CapabilityTags: components["schemas"]["CapabilityTag"][];
+        /** @description Server-derived read-only capability tags (never writable by clients). */
+        SystemCapabilityTags: components["schemas"]["CapabilityTag"][];
+        /** @description Optional per-tool admin capability tags keyed by upstream tool name (max 100 tools, max 10 tags/tool). Merged with connector tags at runtime; reserved system prefixes are rejected. */
+        ToolTagOverrides: {
+            [key: string]: components["schemas"]["CapabilityTag"][];
         };
         /** @description Secret-free backend decision for this consumer. available describes policy availability, enabled the desired loading decision, neither grants protected data access. Denied/inactive/conflicting/unavailable versions set available=false, enabled=false, selectedVersion=null. Loading an organization-managed connector requires an allow grant through the subject's effective roles, even for credential-free MCP. No grant returns authorization_required. Forced enable or a personal preference cannot replace it, nor bypass downstream Skill/credential role authorization. The current approved version is enabled by default for an authorized consumer without a personal choice or override. Personal connectors require an explicit opt-in from the authorized consumer. Matched rule truncation affects explanation only, never evaluation. */
         EffectiveConnector: {
@@ -519,6 +529,9 @@ export interface components {
             lastTestStatus?: ("success" | "failed") | null;
             /** @description True when the entry belongs to the shared catalog and is read-only here. */
             organizationManaged?: boolean;
+            tags?: components["schemas"]["CapabilityTags"];
+            systemTags?: components["schemas"]["SystemCapabilityTags"];
+            toolTagOverrides?: components["schemas"]["ToolTagOverrides"];
         } & (unknown & unknown);
         EffectiveConnectorPage: {
             items: components["schemas"]["EffectiveConnector"][];
@@ -804,6 +817,8 @@ export interface operations {
             query?: {
                 cursor?: components["parameters"]["Cursor"];
                 limit?: components["parameters"]["Limit"];
+                /** @description Filters effective connectors whose admin tags or systemTags contain this canonical capability tag. */
+                tag?: components["schemas"]["CapabilityTag"];
             };
             header: {
                 "X-AEP-Protocol-Version": components["parameters"]["ProtocolVersion"];
@@ -890,7 +905,10 @@ export interface operations {
     };
     getEffectiveConnector: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Optional MCP tool name being authorized for audit and policy correlation. */
+                toolName?: string;
+            };
             header: {
                 "X-AEP-Protocol-Version": components["parameters"]["ProtocolVersion"];
                 "X-Request-ID"?: components["parameters"]["RequestId"];

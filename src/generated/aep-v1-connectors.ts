@@ -248,6 +248,16 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** @description Canonical lowercase capability tag (bare slug or namespace:value, <= 64 chars). Reserved system prefixes (sys:, system:, source:, kind:, auth:, asset:, asset-type:) are server-derived and rejected on client writes. */
+        CapabilityTag: string;
+        /** @description Admin-managed capability/governance tags (deduplicated and sorted server-side). */
+        CapabilityTags: components["schemas"]["CapabilityTag"][];
+        /** @description Server-derived read-only capability tags (never writable by clients). */
+        SystemCapabilityTags: components["schemas"]["CapabilityTag"][];
+        /** @description Optional per-tool admin capability tags keyed by upstream tool name (max 100 tools, max 10 tags/tool). Merged with connector tags at runtime; reserved system prefixes are rejected. */
+        ToolTagOverrides: {
+            [key: string]: components["schemas"]["CapabilityTag"][];
+        };
         ConnectorVersion: number;
         ConnectorFields: {
             name: string;
@@ -264,6 +274,10 @@ export interface components {
             credentialRef: string | null;
             /** @description Requires credentials.write and credentials.assign in addition to connectors.write. Creates an encrypted server-only credential in the same transaction as the connector write. Grants come from the caller's effective roles for a first key, or from the former credential's role assignments when replacing a key. The former credential is retained. */
             inlineApiKey?: string;
+            /** @description Optional admin-managed capability tags. On PUT, omitting tags preserves existing tags; supplying [] clears them. Reserved system prefixes are rejected with 400. */
+            tags?: components["schemas"]["CapabilityTags"];
+            /** @description Optional per-tool admin capability tag overrides. On PUT, omitting preserves existing overrides; supplying {} clears them. Reserved system prefixes are rejected with 400. */
+            toolTagOverrides?: components["schemas"]["ToolTagOverrides"];
         };
         ConnectorWrite: components["schemas"]["ConnectorFields"];
         ConnectorUpdate: components["schemas"]["ConnectorFields"] & {
@@ -281,6 +295,11 @@ export interface components {
             readonly assetId?: string;
             /** @description Managed asset type for separate asset MCP presentation. */
             readonly assetType?: string;
+            /** @description Server-managed first-party built-in connector identifier (for example cangxu). Read-only; rejected on catalog writes. Automatically derives source:builtin and system:<builtinKey> in systemTags. */
+            readonly builtinKey?: string;
+            tags?: components["schemas"]["CapabilityTags"];
+            systemTags?: components["schemas"]["SystemCapabilityTags"];
+            toolTagOverrides?: components["schemas"]["ToolTagOverrides"];
             /** @enum {string} */
             credentialRequirement: "none" | "shared" | "per_user";
             credentialRef: string | null;
@@ -387,6 +406,8 @@ export interface components {
             credentialRef: string | null;
             readonly assetId?: string;
             readonly assetType?: string;
+            tags?: components["schemas"]["CapabilityTags"];
+            systemTags?: components["schemas"]["SystemCapabilityTags"];
             connectivity: components["schemas"]["ConnectorConnectivity"] | null;
             /** Format: date-time */
             runtimeLastIsolatedAt?: string;
@@ -524,6 +545,8 @@ export interface operations {
                 excludeManagedAssets?: boolean;
                 enabled?: boolean;
                 search?: string;
+                /** @description Filters connectors whose admin tags or systemTags contain this canonical capability tag. */
+                tag?: components["schemas"]["CapabilityTag"];
             };
             header: {
                 "X-AEP-Protocol-Version": components["parameters"]["ProtocolVersion"];

@@ -214,6 +214,11 @@ paths:
       parameters:
         - $ref: '#/components/parameters/Cursor'
         - $ref: '#/components/parameters/Limit'
+        - name: tag
+          in: query
+          description: Filters effective connectors whose admin tags or systemTags contain this canonical capability tag.
+          schema:
+            $ref: '#/components/schemas/CapabilityTag'
       responses:
         '200':
           description: Desired decisions and independently observed runtime status.
@@ -279,6 +284,15 @@ paths:
         - Connector Consumers
       operationId: getEffectiveConnector
       description: Rechecks self or role-plus-maintainer authority and current policy. Any missing, unauthorized or cross-deployment consumer returns identical404. Never returns a native bearer token or a client-selectable endpoint.
+      parameters:
+        - name: toolName
+          in: query
+          required: false
+          description: Optional MCP tool name being authorized for audit and policy correlation.
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 200
       responses:
         '200':
           description: Server decision; success is not a runtime grant or tool execution.
@@ -957,6 +971,12 @@ components:
           type:
             - string
             - 'null'
+    CapabilityTag:
+      type: string
+      minLength: 1
+      maxLength: 64
+      pattern: ^[a-z][a-z0-9-]{0,31}(:[a-z0-9][a-z0-9._-]{0,63})?$
+      description: Canonical lowercase capability tag (bare slug or namespace:value, <= 64 chars). Reserved system prefixes (sys:, system:, source:, kind:, auth:, asset:, asset-type:) are server-derived and rejected on client writes.
     PreferenceFields:
       type: object
       required:
@@ -1001,6 +1021,31 @@ components:
             const: false
           connectorVersion:
             type: 'null'
+    CapabilityTags:
+      type: array
+      maxItems: 20
+      uniqueItems: true
+      items:
+        $ref: '#/components/schemas/CapabilityTag'
+      description: Admin-managed capability/governance tags (deduplicated and sorted server-side).
+    SystemCapabilityTags:
+      type: array
+      readOnly: true
+      maxItems: 32
+      uniqueItems: true
+      items:
+        $ref: '#/components/schemas/CapabilityTag'
+      description: Server-derived read-only capability tags (never writable by clients).
+    ToolTagOverrides:
+      type: object
+      maxProperties: 100
+      additionalProperties:
+        type: array
+        maxItems: 10
+        uniqueItems: true
+        items:
+          $ref: '#/components/schemas/CapabilityTag'
+      description: Optional per-tool admin capability tags keyed by upstream tool name (max 100 tools, max 10 tags/tool). Merged with connector tags at runtime; reserved system prefixes are rejected.
     EffectiveConnector:
       type: object
       additionalProperties: false
@@ -1176,6 +1221,17 @@ components:
         organizationManaged:
           type: boolean
           description: True when the entry belongs to the shared catalog and is read-only here.
+        builtinKey:
+          type: string
+          pattern: ^[a-z][a-z0-9-]{0,31}$
+          readOnly: true
+          description: Server-managed first-party built-in connector identifier (for example cangxu); absent for ordinary connectors.
+        tags:
+          $ref: '#/components/schemas/CapabilityTags'
+        systemTags:
+          $ref: '#/components/schemas/SystemCapabilityTags'
+        toolTagOverrides:
+          $ref: '#/components/schemas/ToolTagOverrides'
       description: Secret-free backend decision for this consumer. available describes policy availability, enabled the desired loading decision, neither grants protected data access. Denied/inactive/conflicting/unavailable versions set available=false, enabled=false, selectedVersion=null. Loading an organization-managed connector requires an allow grant through the subject's effective roles, even for credential-free MCP. No grant returns authorization_required. Forced enable or a personal preference cannot replace it, nor bypass downstream Skill/credential role authorization. The current approved version is enabled by default for an authorized consumer without a personal choice or override. Personal connectors require an explicit opt-in from the authorized consumer. Matched rule truncation affects explanation only, never evaluation.
     EffectiveConnectorPage:
       type: object

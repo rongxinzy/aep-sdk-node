@@ -2,6 +2,12 @@ import type { AepCapability, HttpMethod } from './constants.js';
 import type {components} from './generated/aep-v1.js';
 
 /** Legacy subjects remain readable during the explicit role-grant migration. */
+export type AdminSkill = components['schemas']['AdminSkill'];
+export type AdminSkillList = components['schemas']['AdminSkillList'];
+export type SkillWrite = components['schemas']['SkillWrite'];
+export type SkillPatch = components['schemas']['SkillPatch'];
+export type SkillCatalog = components['schemas']['SkillCatalog'];
+export type SkillCatalogItem = components['schemas']['SkillCatalogItem'];
 export type SkillAssignment = components['schemas']['Assignment'];
 export type SkillAssignmentList = components['schemas']['AssignmentList'];
 export type SkillAssignmentWrite = components['schemas']['SkillAssignmentWrite'];
@@ -353,6 +359,8 @@ export interface SkillManifestItem {
   name: string;
   version: string;
   enabled: boolean;
+  tags?: string[];
+  systemTags?: string[];
   package: {url: string; sha256: string; size: number};
   reference: SkillReference;
 }

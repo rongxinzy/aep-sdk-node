@@ -571,6 +571,12 @@ paths:
       parameters:
         - $ref: '#/components/parameters/Cursor'
         - $ref: '#/components/parameters/Limit-2'
+        - name: includeLastLoginAt
+          in: query
+          schema:
+            type: boolean
+            default: false
+          description: Include the latest retained session creation time for each listed user.
       responses:
         '200':
           description: Platform user page
@@ -1011,6 +1017,11 @@ paths:
       parameters:
         - $ref: '#/components/parameters/Cursor'
         - $ref: '#/components/parameters/Limit-2'
+        - name: tag
+          in: query
+          description: Filters Skills whose admin tags or systemTags contain this canonical capability tag.
+          schema:
+            $ref: '#/components/schemas/CapabilityTag'
       responses:
         '200':
           description: Skill list
@@ -1294,6 +1305,11 @@ paths:
         - Admin Control Events
       operationId: listControlEvents
       parameters:
+        - name: includeTotal
+          in: query
+          description: Return the filtered total on the first page.
+          schema:
+            type: boolean
         - $ref: '#/components/parameters/Cursor'
         - $ref: '#/components/parameters/Limit'
         - name: type
@@ -1385,6 +1401,11 @@ paths:
         - Admin Control Events
       operationId: listControlEventDeliveries
       parameters:
+        - name: includeTotal
+          in: query
+          description: Return the filtered total on the first page.
+          schema:
+            type: boolean
         - $ref: '#/components/parameters/EventId'
         - $ref: '#/components/parameters/Cursor'
         - $ref: '#/components/parameters/Limit'
@@ -1465,6 +1486,11 @@ paths:
       operationId: searchEvents
       description: Returns persisted client telemetry for audit and operational analysis. This endpoint is not a live event stream; clients should use cursor pagination and poll at an appropriate interval for updates.
       parameters:
+        - name: includeTotal
+          in: query
+          description: Return the filtered total on the first page.
+          schema:
+            type: boolean
         - $ref: '#/components/parameters/Cursor'
         - $ref: '#/components/parameters/Limit-2'
         - name: userId
@@ -1515,6 +1541,11 @@ paths:
       operationId: listAuthenticationAudit
       description: Returns the persisted authentication audit trail (login success, failure, throttle, and password change) recorded by the control service, newest first. Read-only, cursor paginated, and always scoped to the caller's deployment.
       parameters:
+        - name: includeTotal
+          in: query
+          description: Return the filtered total on the first page.
+          schema:
+            type: boolean
         - $ref: '#/components/parameters/Cursor'
         - $ref: '#/components/parameters/Limit-2'
         - name: eventType
@@ -1557,6 +1588,11 @@ paths:
       operationId: listAdminAudit
       description: Returns the recorded administrative write operations (actor, action, resource, result, and masked changes), newest first. Changes may contain before/after snapshots or a fallback request payload, and are null when no payload was recorded. A URL field keeps only its scheme, host, port and path — its query, fragment and userinfo are removed both when the record is written and when it is read back. Read-only, cursor paginated, and always scoped to the caller's deployment. Without createdAfter or createdBefore the last seven days are returned, and timeRange reports the window actually applied.
       parameters:
+        - name: includeTotal
+          in: query
+          description: Return the filtered total on the first page.
+          schema:
+            type: boolean
         - $ref: '#/components/parameters/Cursor'
         - $ref: '#/components/parameters/Limit-2'
         - name: action
@@ -2561,6 +2597,27 @@ components:
       minLength: 1
       maxLength: 128
       pattern: ^[A-Za-z0-9](?:[A-Za-z0-9._+-]{0,126}[A-Za-z0-9])?$
+    CapabilityTag:
+      type: string
+      minLength: 1
+      maxLength: 64
+      pattern: ^[a-z][a-z0-9-]{0,31}(:[a-z0-9][a-z0-9._-]{0,63})?$
+      description: Canonical lowercase capability tag (bare slug or namespace:value, <= 64 chars).
+    CapabilityTags:
+      type: array
+      maxItems: 20
+      uniqueItems: true
+      items:
+        $ref: '#/components/schemas/CapabilityTag'
+      description: Admin-managed capability/governance tags (deduplicated and sorted server-side).
+    SystemCapabilityTags:
+      type: array
+      readOnly: true
+      maxItems: 32
+      uniqueItems: true
+      items:
+        $ref: '#/components/schemas/CapabilityTag'
+      description: Server-derived read-only capability tags (never writable by clients).
     SkillPackage:
       type: object
       required:
@@ -2612,6 +2669,10 @@ components:
           $ref: '#/components/schemas/SkillVersionIdentifier'
         enabled:
           type: boolean
+        tags:
+          $ref: '#/components/schemas/CapabilityTags'
+        systemTags:
+          $ref: '#/components/schemas/SystemCapabilityTags'
         package:
           $ref: '#/components/schemas/SkillPackage'
         reference:
@@ -2698,6 +2759,10 @@ components:
           type: string
         description:
           type: string
+        tags:
+          $ref: '#/components/schemas/CapabilityTags'
+        systemTags:
+          $ref: '#/components/schemas/SystemCapabilityTags'
         versions:
           type: array
           items:
@@ -3044,6 +3109,17 @@ components:
         updatedAt:
           type: string
           format: date-time
+    PlatformUserListItem:
+      allOf:
+        - $ref: '#/components/schemas/PlatformUser'
+        - type: object
+          properties:
+            lastLoginAt:
+              type:
+                - string
+                - 'null'
+              format: date-time
+              description: Present when includeLastLoginAt is true. Uses the creation time of the latest retained session, including revoked or expired sessions. Null means no retained session.
     PlatformUserPage:
       type: object
       required:
@@ -3052,7 +3128,7 @@ components:
         items:
           type: array
           items:
-            $ref: '#/components/schemas/PlatformUser'
+            $ref: '#/components/schemas/PlatformUserListItem'
         nextCursor:
           type:
             - string
@@ -3533,6 +3609,10 @@ components:
           enum:
             - active
             - withdrawn
+        tags:
+          $ref: '#/components/schemas/CapabilityTags'
+        systemTags:
+          $ref: '#/components/schemas/SystemCapabilityTags'
         versions:
           type: array
           items:
@@ -3568,6 +3648,8 @@ components:
           type: string
         description:
           type: string
+        tags:
+          $ref: '#/components/schemas/CapabilityTags'
         idempotencyKey:
           type: string
           pattern: ^[a-f0-9]{32}$
@@ -3585,6 +3667,8 @@ components:
           enum:
             - active
             - withdrawn
+        tags:
+          $ref: '#/components/schemas/CapabilityTags'
     SkillInstallation:
       type: object
       required:
@@ -3846,6 +3930,10 @@ components:
           type:
             - string
             - 'null'
+        total:
+          type: integer
+          minimum: 0
+          description: Filtered record count when requested on the first page.
     DeliveryState:
       type: string
       enum:
@@ -3915,6 +4003,10 @@ components:
           type:
             - string
             - 'null'
+        total:
+          type: integer
+          minimum: 0
+          description: Filtered record count when requested on the first page.
     License:
       type: object
       required:
@@ -4120,6 +4212,10 @@ components:
           type:
             - string
             - 'null'
+        total:
+          type: integer
+          minimum: 0
+          description: Filtered record count when requested on the first page.
     AuthenticationAuditEventType:
       type: string
       enum:
@@ -4176,6 +4272,10 @@ components:
           type:
             - string
             - 'null'
+        total:
+          type: integer
+          minimum: 0
+          description: Filtered record count when requested on the first page.
     AdminAuditRecord:
       type: object
       required:
@@ -4233,6 +4333,10 @@ components:
           type:
             - string
             - 'null'
+        total:
+          type: integer
+          minimum: 0
+          description: Filtered record count when requested on the first page.
         timeRange:
           description: The created_at window actually applied to this page. after is null only when the caller bounded the range with createdBefore alone; before is null when the caller did not set an upper bound.
           type: object

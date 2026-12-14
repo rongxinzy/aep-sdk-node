@@ -8,6 +8,7 @@ import type {paths as ConnectorConsumerPaths} from '../src/generated/aep-v1-conn
 import type {paths as ConnectorPolicyPaths} from '../src/generated/aep-v1-connector-policies.js';
 import type {paths as ConnectorPaths} from '../src/generated/aep-v1-connectors.js';
 import type {paths as DelegationPaths} from '../src/generated/aep-v1-delegation.js';
+import type {paths as InternalDelegationPaths} from '../src/generated/aep-v1-internal-delegation.js';
 import type {paths as AepV1Paths} from '../src/generated/aep-v1.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -33,6 +34,7 @@ const BUNDLE_TO_GENERATED: ReadonlyArray<{bundle: string; generated: string}> = 
   {bundle: 'aep-v1-connector-consumers.bundle.yaml', generated: 'aep-v1-connector-consumers.ts'},
   {bundle: 'aep-v1-delegation-core.experimental.bundle.yaml', generated: 'aep-v1-delegation-core.experimental.ts'},
   {bundle: 'aep-v1-delegation.bundle.yaml', generated: 'aep-v1-delegation.ts'},
+  {bundle: 'aep-v1-internal-delegation.bundle.yaml', generated: 'aep-v1-internal-delegation.ts'},
 ];
 
 function extractGeneratedPathOperations(tsSource: string): Map<string, Map<string, string>> {
@@ -136,6 +138,10 @@ describe('OpenAPI to generated TypeScript parity', () => {
       ['/aep/v1/user/connectors', 'post'],
       ['/aep/v1/user/connectors/{connectorId}', 'delete'],
       ['/aep/v1/user/entitlements', 'get'],
+      ['/internal/v1/gateway/delegated-entitlements', 'post'],
+      ['/internal/v1/data-scope/resolve', 'post'],
+      ['/internal/v1/assets/runtime', 'get'],
+      ['/internal/v1/assets/{assetId}/execute', 'post'],
     ];
 
     for (const [routePath, method] of requiredPairs) {
@@ -148,6 +154,7 @@ describe('OpenAPI to generated TypeScript parity', () => {
     const checkConsumers: keyof ConnectorConsumerPaths = '/aep/v1/admin/connector-access-targets/{operationId}/{consumerId}/retry';
     const checkPolicies: keyof ConnectorPolicyPaths = '/aep/v1/admin/connector-policies';
     const checkDelegation: keyof DelegationPaths = '/aep/v1/user/delegations/issue';
-    expect([checkV1, checkConnectors, checkConsumers, checkPolicies, checkDelegation]).toHaveLength(5);
+    const checkInternalDelegation: keyof InternalDelegationPaths = '/internal/v1/gateway/delegated-entitlements';
+    expect([checkV1, checkConnectors, checkConsumers, checkPolicies, checkDelegation, checkInternalDelegation]).toHaveLength(6);
   });
 });

@@ -1667,7 +1667,7 @@ export interface paths {
         put?: never;
         /**
          * issue a data-plane model token on behalf of a user
-         * @description Machine-to-machine issuance for governed runtimes: a service account with models.read obtains a short-lived data-plane token whose model scopes are derived from the target user's assignments (never wider). The sessionId is caller-supplied conversation context used for gateway log correlation; when omitted an m2m-prefixed synthetic session id is minted. Every issuance is audited.
+         * @description Machine-to-machine issuance for governed runtimes. The legacy purpose="" M2M model-token branch (issuing token_use="model" with m2m-* session) is deprecated and emits a Deprecation: true header (controlled by AEP_LEGACY_M2M_MODEL_TOKENS_ENABLED); migrate employee runtime model tools to POST /internal/v1/gateway/delegated-entitlements on the :8081 internal surface, which verifies Portal's signed TurnDelegationAssertion and mints short-lived token_use="entitlement" tokens compatible with production gateway-authorizer RequireEntitlement=true enforcement. Managed companion issuance (purpose="managed-companion") remains active. Every issuance is audited.
          */
         post: operations["issueModelGatewayToken"];
         delete?: never;
@@ -4069,6 +4069,13 @@ export interface components {
             userId: string;
             /** @description Caller-supplied conversation correlation id for gateway logs; an m2m-prefixed synthetic id is minted when omitted. */
             sessionId?: string;
+            /**
+             * @description Optional entitlement purpose. Empty string selects the deprecated legacy M2M model-token path; use "managed-companion" for managed companion chat runs or migrate employee model tools to POST /internal/v1/gateway/delegated-entitlements.
+             * @enum {string}
+             */
+            purpose?: "" | "managed-companion";
+            /** @description Required when purpose is managed-companion. */
+            modelId?: string;
         };
         GatewayModelToken: {
             userId: string;

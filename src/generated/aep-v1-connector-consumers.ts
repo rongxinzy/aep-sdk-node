@@ -162,7 +162,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Probes an unsaved personal connector from the platform: initialize and tools/list over HTTPS. The destination must be publicly routable; loopback, private and metadata addresses are rejected. No state is persisted and no credential is returned. */
+        /** @description Probes a new or edited personal connector draft from the platform using initialize and tools/list over HTTPS. The destination must be publicly routable. Loopback, private and metadata addresses are rejected. An authorized edit may reuse the saved credential for unchanged connection settings. No state is persisted and no credential is returned. */
         post: operations["testConsumerPersonalConnectorDraft"];
         delete?: never;
         options?: never;
@@ -544,6 +544,18 @@ export interface components {
             /** @description Custom header value. Sealed server-side and never returned. */
             headerValue?: string;
         } & (unknown & unknown);
+        /** @description Draft probe request. A missing or empty credential can reuse a saved credential only with a connectorId the caller may edit and an unchanged endpoint, authentication mode, and custom header name where applicable. */
+        PersonalConnectorDraftTest: {
+            connectorId?: string;
+            connectorName: string;
+            /** Format: uri */
+            endpoint: string;
+            /** @enum {string} */
+            authMode: "none" | "bearer" | "header";
+            token?: string;
+            headerName?: string;
+            headerValue?: string;
+        } & (unknown & unknown);
         PersonalConnectorTestResult: {
             ok: boolean;
             toolCount: number;
@@ -860,7 +872,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["PersonalConnectorWrite"];
+                "application/json": components["schemas"]["PersonalConnectorDraftTest"];
             };
         };
         responses: {

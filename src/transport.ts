@@ -21,8 +21,21 @@ function isBodyInit(value: BodyInit | JsonValue): value is BodyInit {
   );
 }
 
-function delay(milliseconds: number): Promise<void> {
-  return new Promise(resolve => setTimeout(resolve, milliseconds));
+function delay(milliseconds: number, signal?: AbortSignal): Promise<void> {
+  if (signal?.aborted) {
+    return Promise.reject(signal.reason ?? new DOMException('The operation was aborted.', 'AbortError'));
+  }
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      signal?.removeEventListener('abort', onAbort);
+      resolve();
+    }, milliseconds);
+    const onAbort = () => {
+      clearTimeout(timer);
+      reject(signal?.reason ?? new DOMException('The operation was aborted.', 'AbortError'));
+    };
+    signal?.addEventListener('abort', onAbort, {once: true});
+  });
 }
 
 export class FetchTransport implements AepTransport {
@@ -38,11 +51,16 @@ export class FetchTransport implements AepTransport {
 
   async request<T>(baseUrl: string, request: AepRequest): Promise<AepResponse<T>> {
     const retryAllowed = request.retry ?? request.method === HttpMethod.Get;
+    const callerSignal = request.signal;
+    if (callerSignal?.aborted) {
+      throw callerSignal.reason ?? new DOMException('The operation was aborted.', 'AbortError');
+    }
     let attempt = 0;
 
     while (true) {
       const controller = new AbortController();
       const timeout = setTimeout(() => controller.abort(), request.timeoutMs ?? this.#defaultTimeoutMs);
+      const signal = callerSignal ? AbortSignal.any([controller.signal, callerSignal]) : controller.signal;
       const headers = new Headers(request.headers);
       let body: BodyInit | undefined;
       if (request.body !== undefined) {
@@ -60,18 +78,18 @@ export class FetchTransport implements AepTransport {
           headers,
           body,
           redirect: 'error',
-          signal: controller.signal,
+          signal,
         });
         const parsed = await parseResponse<T>(response, request.responseType);
         if (retryAllowed && RETRYABLE_STATUS.has(response.status) && attempt < this.#maxRetries) {
-          await delay(retryDelay(response, attempt));
+          await delay(retryDelay(response, attempt), callerSignal);
           attempt += 1;
           continue;
         }
         return {status: response.status, headers: response.headers, data: parsed};
       } catch (error) {
-        if (!retryAllowed || attempt >= this.#maxRetries || controller.signal.aborted) throw error;
-        await delay(jitteredBackoff(attempt));
+        if (!retryAllowed || attempt >= this.#maxRetries || controller.signal.aborted || callerSignal?.aborted) throw error;
+        await delay(jitteredBackoff(attempt), callerSignal);
         attempt += 1;
       } finally {
         clearTimeout(timeout);

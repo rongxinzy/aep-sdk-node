@@ -44,7 +44,7 @@
   },
   "scripts": {
     "build": "tsup src/index.ts --format esm,cjs --dts --clean",
-    "openapi:types": "openapi-typescript openapi/aep-v1-m2.bundle.yaml -o src/generated/aep-v1.ts && openapi-typescript openapi/aep-v1-connectors.bundle.yaml -o src/generated/aep-v1-connectors.ts && openapi-typescript openapi/aep-v1-connector-policies.bundle.yaml -o src/generated/aep-v1-connector-policies.ts && openapi-typescript openapi/aep-v1-connector-consumers.bundle.yaml -o src/generated/aep-v1-connector-consumers.ts && openapi-typescript openapi/aep-v1-delegation-core.experimental.bundle.yaml -o src/generated/aep-v1-delegation-core.experimental.ts && openapi-typescript openapi/aep-v1-delegation.bundle.yaml -o src/generated/aep-v1-delegation.ts",
+    "openapi:types": "openapi-typescript openapi/aep-v1-m2.bundle.yaml -o src/generated/aep-v1.ts && openapi-typescript openapi/aep-v1-connectors.bundle.yaml -o src/generated/aep-v1-connectors.ts && openapi-typescript openapi/aep-v1-connector-policies.bundle.yaml -o src/generated/aep-v1-connector-policies.ts && openapi-typescript openapi/aep-v1-connector-consumers.bundle.yaml -o src/generated/aep-v1-connector-consumers.ts && openapi-typescript openapi/aep-v1-delegation-core.experimental.bundle.yaml -o src/generated/aep-v1-delegation-core.experimental.ts && openapi-typescript openapi/aep-v1-delegation.bundle.yaml -o src/generated/aep-v1-delegation.ts && openapi-typescript openapi/aep-v1-internal-delegation.bundle.yaml -o src/generated/aep-v1-internal-delegation.ts",
     "test": "vitest run",
     "test:watch": "vitest",
     "package:check": "npm run build && node scripts/package-check.mjs"

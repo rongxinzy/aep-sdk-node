@@ -21,14 +21,15 @@ describe('capability tags SDK contract', () => {
     };
     const saved: Connector = {
       ...connector(),
-      tags: [tag],
-      systemTags: ['auth:none', 'kind:mcp', 'source:enterprise'],
+      builtinKey: 'cangxu',
+      tags: [tag, 'loading:lazy'],
+      systemTags: ['auth:none', 'kind:mcp', 'source:builtin', 'source:enterprise', 'system:cangxu'],
       toolTagOverrides: overrides,
     };
 
     const {client} = await fixture((url, init) => {
       if (init.method === 'GET' && url.pathname === path) {
-        expect(url.searchParams.get('tag')).toBe(tag);
+        expect(url.searchParams.get('tag')).toBe('system:cangxu');
         return json({items: [saved], nextCursor: null});
       }
       if (init.method === 'POST' && url.pathname === path) {
@@ -36,7 +37,7 @@ describe('capability tags SDK contract', () => {
         return json(saved, 201);
       }
       if (init.method === 'GET' && url.pathname === '/aep/v1/connector-consumers/cons-1/connectors') {
-        expect(url.searchParams.get('tag')).toBe('source:managed-asset');
+        expect(url.searchParams.get('tag')).toBe('source:builtin');
         const effective: EffectiveConnector = {
           consumerId: 'cons-1',
           consumerVersion: 1,
@@ -52,8 +53,9 @@ describe('capability tags SDK contract', () => {
           matchedPoliciesTruncated: false,
           preference: null,
           runtime: {state: 'unavailable', observedRevision: null, observedAt: null},
-          tags: [tag],
-          systemTags: ['asset-type:printer', 'auth:none', 'exposure:internal-only', 'kind:mcp', 'source:enterprise', 'source:managed-asset'],
+          builtinKey: 'cangxu',
+          tags: [tag, 'loading:lazy'],
+          systemTags: ['auth:none', 'kind:mcp', 'source:builtin', 'source:enterprise', 'system:cangxu'],
           toolTagOverrides: overrides,
         };
         return json({items: [effective], nextCursor: null});
@@ -62,15 +64,16 @@ describe('capability tags SDK contract', () => {
     });
 
     const created = await client.createConnector(write);
-    expect(created.tags).toEqual([tag]);
-    expect(created.systemTags).toEqual(['auth:none', 'kind:mcp', 'source:enterprise']);
+    expect(created.builtinKey).toBe('cangxu');
+    expect(created.tags).toEqual([tag, 'loading:lazy']);
+    expect(created.systemTags).toEqual(['auth:none', 'kind:mcp', 'source:builtin', 'source:enterprise', 'system:cangxu']);
     expect(created.toolTagOverrides).toEqual(overrides);
 
-    const listed = await client.listConnectors({tag});
-    expect(listed.items[0]?.tags).toEqual([tag]);
+    const listed = await client.listConnectors({tag: 'system:cangxu'});
+    expect(listed.items[0]?.builtinKey).toBe('cangxu');
 
-    const effectivePage = await client.listEffectiveConnectors('cons-1', {tag: 'source:managed-asset'});
-    expect(effectivePage.items[0]?.systemTags).toContain('exposure:internal-only');
+    const effectivePage = await client.listEffectiveConnectors('cons-1', {tag: 'source:builtin'});
+    expect(effectivePage.items[0]?.systemTags).toContain('system:cangxu');
   });
 
   test('supports capability tags on admin skills and user skill manifest', async () => {

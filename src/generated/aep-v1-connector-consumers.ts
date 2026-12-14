@@ -529,6 +529,8 @@ export interface components {
             lastTestStatus?: ("success" | "failed") | null;
             /** @description True when the entry belongs to the shared catalog and is read-only here. */
             organizationManaged?: boolean;
+            /** @description Server-managed first-party built-in connector identifier (for example cangxu); absent for ordinary connectors. */
+            readonly builtinKey?: string;
             tags?: components["schemas"]["CapabilityTags"];
             systemTags?: components["schemas"]["SystemCapabilityTags"];
             toolTagOverrides?: components["schemas"]["ToolTagOverrides"];

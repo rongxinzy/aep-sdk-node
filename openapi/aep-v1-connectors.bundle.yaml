@@ -605,6 +605,11 @@ components:
           type: string
           readOnly: true
           description: Managed asset type for separate asset MCP presentation.
+        builtinKey:
+          type: string
+          pattern: ^[a-z][a-z0-9-]{0,31}$
+          readOnly: true
+          description: Server-managed first-party built-in connector identifier (for example cangxu). Read-only; rejected on catalog writes. Automatically derives source:builtin and system:<builtinKey> in systemTags.
         tags:
           $ref: '#/components/schemas/CapabilityTags'
         systemTags:

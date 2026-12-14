@@ -295,6 +295,8 @@ export interface components {
             readonly assetId?: string;
             /** @description Managed asset type for separate asset MCP presentation. */
             readonly assetType?: string;
+            /** @description Server-managed first-party built-in connector identifier (for example cangxu). Read-only; rejected on catalog writes. Automatically derives source:builtin and system:<builtinKey> in systemTags. */
+            readonly builtinKey?: string;
             tags?: components["schemas"]["CapabilityTags"];
             systemTags?: components["schemas"]["SystemCapabilityTags"];
             toolTagOverrides?: components["schemas"]["ToolTagOverrides"];

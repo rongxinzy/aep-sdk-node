@@ -29,3 +29,4 @@ export type GitLabEventAccessRequest = consumerOperations['checkGitLabEventAcces
 export type GitLabEventAccess = consumerOperations['checkGitLabEventAccess']['responses'][200]['content']['application/json'];
 export type RetryBlockedConnectorAccessRequest = consumerOperations['retryBlockedConnectorAccess']['requestBody']['content']['application/json'];
 export type RetryBlockedConnectorAccessResponse = consumerOperations['retryBlockedConnectorAccess']['responses'][200]['content']['application/json'];
+export type PersonalConnectorDraftTest = consumer['schemas']['PersonalConnectorDraftTest'];

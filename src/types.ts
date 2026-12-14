@@ -126,6 +126,7 @@ export interface AepRequest {
   headers?: Record<string, string>;
   body?: BodyInit | JsonValue;
   timeoutMs?: number;
+  signal?: AbortSignal;
   retry?: boolean;
   responseType?: 'json' | 'bytes' | 'empty';
 }

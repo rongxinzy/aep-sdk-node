@@ -252,13 +252,13 @@ paths:
       tags:
         - Connector Consumers
       operationId: testConsumerPersonalConnectorDraft
-      description: 'Probes an unsaved personal connector from the platform: initialize and tools/list over HTTPS. The destination must be publicly routable; loopback, private and metadata addresses are rejected. No state is persisted and no credential is returned.'
+      description: Probes a new or edited personal connector draft from the platform using initialize and tools/list over HTTPS. The destination must be publicly routable. Loopback, private and metadata addresses are rejected. An authorized edit may reuse the saved credential for unchanged connection settings. No state is persisted and no credential is returned.
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/PersonalConnectorWrite'
+              $ref: '#/components/schemas/PersonalConnectorDraftTest'
       responses:
         '200':
           description: Probe outcome for the draft.
@@ -1275,6 +1275,82 @@ components:
                 maxLength: 8192
                 writeOnly: true
       description: Owner-scoped MCP entry. The owner is the authenticated human for a companion, or the digital employee's maintainer. No role grant is created.
+    PersonalConnectorDraftTest:
+      type: object
+      additionalProperties: false
+      required:
+        - connectorName
+        - endpoint
+        - authMode
+      properties:
+        connectorId:
+          type: string
+          minLength: 1
+          maxLength: 200
+        connectorName:
+          type: string
+          minLength: 1
+          maxLength: 200
+        endpoint:
+          type: string
+          format: uri
+          pattern: ^https://
+        authMode:
+          type: string
+          enum:
+            - none
+            - bearer
+            - header
+        token:
+          type: string
+          maxLength: 8192
+          writeOnly: true
+        headerName:
+          type: string
+          maxLength: 200
+        headerValue:
+          type: string
+          maxLength: 8192
+          writeOnly: true
+      allOf:
+        - if:
+            properties:
+              authMode:
+                const: bearer
+          then:
+            anyOf:
+              - required:
+                  - connectorId
+                properties:
+                  connectorId:
+                    minLength: 1
+              - required:
+                  - token
+                properties:
+                  token:
+                    minLength: 1
+        - if:
+            properties:
+              authMode:
+                const: header
+          then:
+            required:
+              - headerName
+            properties:
+              headerName:
+                minLength: 1
+            anyOf:
+              - required:
+                  - connectorId
+                properties:
+                  connectorId:
+                    minLength: 1
+              - required:
+                  - headerValue
+                properties:
+                  headerValue:
+                    minLength: 1
+      description: Draft probe request. A missing or empty credential can reuse a saved credential only with a connectorId the caller may edit and an unchanged endpoint, authentication mode, and custom header name where applicable.
     PersonalConnectorTestResult:
       type: object
       additionalProperties: false

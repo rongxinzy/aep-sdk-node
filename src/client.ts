@@ -137,6 +137,13 @@ export class AepClient extends AepConnectorClient {
     return this.send({method: HttpMethod.Post, path: `/aep/v1/admin/model-gateway/models/${segment(modelId)}/test-access`, retry: false});
   }
 
+  /**
+   * @deprecated The legacy `purpose: ""` (or omitted) M2M model-token branch is deprecated
+   * (emits `Deprecation: true` and is controlled by `AEP_LEGACY_M2M_MODEL_TOKENS_ENABLED`).
+   * Migrate employee runtime model tools to `InternalDelegationClient.issueDelegatedEntitlement`
+   * (`POST /internal/v1/gateway/delegated-entitlements` on `:8081`).
+   * Managed companion issuance (`purpose: "managed-companion"` with `modelId`) remains active.
+   */
   issueModelGatewayToken(input: GatewayModelTokenRequest): Promise<GatewayModelToken> {
     return this.send({method: HttpMethod.Post, path: '/aep/v1/admin/model-gateway/tokens', body: asJson(input), retry: false});
   }

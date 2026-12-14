@@ -10,3 +10,5 @@ export {DelegationCoreClient} from './delegation-core.js';
 export type * from './delegation-core.js';
 
 export * from "./delegation-http.js";
+export {InternalDelegationClient} from './internal-delegation.js';
+export type * from './internal-delegation.js';

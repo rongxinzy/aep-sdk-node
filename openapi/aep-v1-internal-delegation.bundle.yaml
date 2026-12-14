@@ -1,0 +1,379 @@
+openapi: 3.1.0
+info:
+  title: AEP Internal Delegated Turn Governance API
+  version: 1.0.0
+  description: 'Cluster-internal (:8081) service-to-service API for Portal-brokered employee turn governance. Every request authenticates Portal via X-AEP-Portal-Service-Token and verifies a Portal-signed Ed25519 TurnDelegationAssertion JWT (typ: zhiyuan-delegation+jwt, exp-iat <= 15m) so employee runtime Pods never hold AEP admin/service credentials or self-assert userId/subjectId.'
+  license:
+    name: Apache 2.0
+    identifier: Apache-2.0
+servers:
+  - url: http://aep-control-service.aep-system.svc.cluster.local:8081
+security:
+  - PortalServiceToken: []
+paths:
+  /internal/v1/gateway/delegated-entitlements:
+    post:
+      tags:
+        - Internal Delegated Governance
+      operationId: issueDelegatedEntitlement
+      summary: Exchange a signed TurnDelegationAssertion for a short-lived employee-model-tool entitlement JWT
+      description: Verifies Portal's Ed25519 TurnDelegationAssertion (requiring scope models:entitlement and non-guest principal), re-checks user active status, model gateway enablement/capability, role-derived model scopes, and enterprise license activation, and returns an Ed25519 entitlement JWT (token_use=entitlement, entitlement_purpose=employee-model-tool, session_id=emp-turn-<64hex>, TTL <= 5m) accepted by production gateway-authorizer with RequireEntitlement=true.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DelegatedEntitlementRequest'
+      responses:
+        '200':
+          description: Issued short-lived employee-model-tool entitlement JWT
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DelegatedEntitlementResponse'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '503':
+          $ref: '#/components/responses/Problem'
+  /internal/v1/data-scope/resolve:
+    post:
+      tags:
+        - Internal Delegated Governance
+      operationId: resolveDelegatedDataScope
+      summary: Resolve effective data-scope retrieval context from a signed TurnDelegationAssertion
+      description: Derives deploymentId and userId exclusively from the verified TurnDelegationAssertion (requiring scope data-scope:read and non-guest principal) and returns the user's effective data-scope retrieval context. Replaces direct runtime calls to GET /aep/v1/admin/data-scope/context.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DelegatedDataScopeRequest'
+      responses:
+        '200':
+          description: Effective data-scope retrieval context
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DelegatedDataScopeContext'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '503':
+          $ref: '#/components/responses/Problem'
+  /internal/v1/assets/runtime:
+    get:
+      tags:
+        - Internal Delegated Governance
+      operationId: listDelegatedRuntimeAssets
+      summary: List active runtime assets bound to the delegated digital employee
+      description: Authenticates Portal and verifies X-AEP-Delegation-Assertion (requiring scope assets:read or assets:exec and non-guest principal), deriving subjectType=de_employee and subjectId=employee_name solely from the signed assertion.
+      parameters:
+        - name: X-AEP-Delegation-Assertion
+          in: header
+          required: true
+          description: Portal-signed Ed25519 TurnDelegationAssertion JWT.
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 8192
+      responses:
+        '200':
+          description: Bound active runtime assets
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DelegatedRuntimeAssetList'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '503':
+          $ref: '#/components/responses/Problem'
+  /internal/v1/assets/{assetId}/execute:
+    post:
+      tags:
+        - Internal Delegated Governance
+      operationId: executeDelegatedAsset
+      summary: Execute a governed asset capability on behalf of a delegated turn
+      description: Authenticates Portal and verifies the TurnDelegationAssertion (requiring scope assets:exec and non-guest principal), deriving subject (de_employee / employee_name) and requesterUserId (sub) solely from the verified assertion and recording structured audit metadata in admin_audit_events.
+      parameters:
+        - name: assetId
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 200
+        - name: X-AEP-Delegation-Assertion
+          in: header
+          required: false
+          description: Optional alternative carrier when delegationAssertion is omitted from the JSON body.
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 8192
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DelegatedAssetExecuteRequest'
+      responses:
+        '200':
+          description: Command execution result
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DelegatedAssetExecuteResponse'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+        '502':
+          $ref: '#/components/responses/Problem'
+        '503':
+          $ref: '#/components/responses/Problem'
+        '504':
+          $ref: '#/components/responses/Problem'
+components:
+  securitySchemes:
+    PortalServiceToken:
+      type: apiKey
+      in: header
+      name: X-AEP-Portal-Service-Token
+  schemas:
+    DelegatedEntitlementRequest:
+      type: object
+      required:
+        - delegationAssertion
+        - modelId
+      additionalProperties: false
+      properties:
+        delegationAssertion:
+          type: string
+          minLength: 1
+          maxLength: 8192
+        modelId:
+          type: string
+          minLength: 1
+          maxLength: 256
+        capability:
+          type: string
+          enum:
+            - image
+            - audio
+            - video
+            - text
+        purpose:
+          type: string
+          const: employee-model-tool
+    DelegatedEntitlementResponse:
+      type: object
+      required:
+        - userId
+        - entitlementToken
+        - purpose
+        - sessionId
+        - modelId
+        - modelScopes
+        - expiresIn
+      additionalProperties: false
+      properties:
+        userId:
+          type: string
+        entitlementToken:
+          type: string
+        purpose:
+          type: string
+          const: employee-model-tool
+        sessionId:
+          type: string
+          pattern: ^emp-turn-[0-9a-f]{64}$
+        modelId:
+          type: string
+        modelScopes:
+          type: array
+          items:
+            type: string
+        expiresIn:
+          type: integer
+          format: int64
+    DelegatedDataScopeRequest:
+      type: object
+      required:
+        - delegationAssertion
+      additionalProperties: false
+      properties:
+        delegationAssertion:
+          type: string
+          minLength: 1
+          maxLength: 8192
+    DelegatedDataScopeContext:
+      type: object
+      required:
+        - principalId
+        - deploymentId
+        - orgScope
+        - roleScope
+      additionalProperties: false
+      properties:
+        principalId:
+          type: string
+        deploymentId:
+          type: string
+        orgScope:
+          type: array
+          items:
+            type: string
+        ownTeamIds:
+          type: array
+          items:
+            type: string
+        roleScope:
+          type: array
+          items:
+            type: string
+        allowedResources:
+          type: array
+          items:
+            type: object
+            required:
+              - kind
+              - id
+            properties:
+              kind:
+                type: string
+              id:
+                type: string
+        deniedResources:
+          type: array
+          items:
+            type: object
+            required:
+              - kind
+              - id
+            properties:
+              kind:
+                type: string
+              id:
+                type: string
+        crossDepartmentReason:
+          type: string
+    DelegatedRuntimeAssetList:
+      type: object
+      required:
+        - assets
+      additionalProperties: false
+      properties:
+        assets:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+    DelegatedAssetExecuteRequest:
+      type: object
+      required:
+        - capability
+        - command
+      additionalProperties: false
+      properties:
+        delegationAssertion:
+          type: string
+          minLength: 1
+          maxLength: 8192
+        capability:
+          type: string
+          const: exec
+        command:
+          type: string
+          minLength: 1
+          maxLength: 8192
+        timeoutSeconds:
+          type: integer
+          minimum: 1
+          maximum: 120
+    DelegatedAssetExecuteResponse:
+      type: object
+      required:
+        - exitCode
+        - output
+        - truncated
+        - durationMs
+      additionalProperties: false
+      properties:
+        exitCode:
+          type: integer
+        output:
+          type: string
+        truncated:
+          type: boolean
+        durationMs:
+          type: integer
+          format: int64
+    Problem:
+      type: object
+      required:
+        - type
+        - title
+        - status
+        - code
+      properties:
+        type:
+          type: string
+          format: uri-reference
+        title:
+          type: string
+        status:
+          type: integer
+          minimum: 400
+          maximum: 599
+        detail:
+          type: string
+        instance:
+          type: string
+          format: uri-reference
+        code:
+          type: string
+        requestId:
+          type: string
+  responses:
+    Problem:
+      description: AEP Problem Details
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'

@@ -42,7 +42,7 @@ export interface paths {
         /** @description Requires connectors.write. Replaces editable metadata at expectedVersion, increments version and invalidates any connectivity result for an older version. Kind is immutable; changing it requires a new record. Null credentialRef clears the reference or lets inlineApiKey create a new one. Existing credentials are retained. Disabled entries cannot be newly loaded, but persisted metadata alone does not prove runtime revocation. Native publication and consumer adoption must be verified separately. No automatic write retry. */
         put: operations["updateConnector"];
         post?: never;
-        /** @description Requires connectors.write and expectedVersion. Enabled records and business references do not need to be cleared first. Deletion atomically disables and tombstones the catalog entry, supersedes unfinished publications and closes their outbox work. Historical records are retained and fail closed after the catalog entry is removed. No force or cascading deletion. Native registrations are retired asynchronously by the publisher after no enabled catalog references them; a registration shared by another enabled connector is retained. Stored credentials are retained. Successful deletion removes the resource from catalog reads (subsequent GET returns 404) while preserving its database tombstone, immutable publication, native ownership and business-reference history. It is not a purge or merely disabling the entry. No automatic retry after an uncertain acknowledgement. */
+        /** @description Requires connectors.write and expectedVersion. Enabled records and business references do not need to be cleared first. Deletion atomically disables and tombstones the catalog entry, supersedes unfinished publications and closes their outbox work. Historical records are retained and fail closed after the catalog entry is removed. No force or cascading deletion. Native registrations are retired asynchronously by the publisher after no enabled catalog references them; a registration shared by another enabled connector is retained. Stored credentials are retained. Successful deletion removes the resource from catalog reads (subsequent GET returns 404) while preserving its database tombstone, immutable publication, native ownership and business-reference history. It is not a purge or merely disabling the entry. Built-in connectors (entries with a server-managed builtinKey) are protected from deletion and return 409 BUILTIN_CONNECTOR_PROTECTED; disable them via PUT instead. No automatic retry after an uncertain acknowledgement. */
         delete: operations["deleteConnector"];
         options?: never;
         head?: never;
@@ -512,7 +512,7 @@ export interface components {
         };
     };
     responses: {
-        /** @description RFC 9457 problem. 400 INVALID_CONNECTOR (including secret-bearing source URLs or invalid cursors); 401 TOKEN_INVALID; 403 ACCESS_DENIED; 404 RESOURCE_NOT_FOUND; 409 VERSION_CONFLICT; 426 PROTOCOL_VERSION_UNSUPPORTED; 503 CONNECTOR_DEPENDENCY_UNAVAILABLE. Details must not include credentials, raw native errors or upstream bodies. */
+        /** @description RFC 9457 problem. 400 INVALID_CONNECTOR (including secret-bearing source URLs or invalid cursors); 401 TOKEN_INVALID; 403 ACCESS_DENIED; 404 RESOURCE_NOT_FOUND; 409 VERSION_CONFLICT or BUILTIN_CONNECTOR_PROTECTED (built-in connectors cannot be deleted and may be disabled instead); 426 PROTOCOL_VERSION_UNSUPPORTED; 503 CONNECTOR_DEPENDENCY_UNAVAILABLE. Details must not include credentials, raw native errors or upstream bodies. */
         Problem: {
             headers: {
                 [name: string]: unknown;
@@ -675,6 +675,15 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description RFC 9457 problem. VERSION_CONFLICT when expectedVersion does not match the current record version, or BUILTIN_CONNECTOR_PROTECTED when attempting to delete a server-managed built-in connector (disable it instead). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
             };
             default: components["responses"]["Problem"];
         };

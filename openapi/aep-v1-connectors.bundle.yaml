@@ -127,7 +127,7 @@ paths:
       tags:
         - Admin Connectors
       operationId: deleteConnector
-      description: Requires connectors.write and expectedVersion. Enabled records and business references do not need to be cleared first. Deletion atomically disables and tombstones the catalog entry, supersedes unfinished publications and closes their outbox work. Historical records are retained and fail closed after the catalog entry is removed. No force or cascading deletion. Native registrations are retired asynchronously by the publisher after no enabled catalog references them; a registration shared by another enabled connector is retained. Stored credentials are retained. Successful deletion removes the resource from catalog reads (subsequent GET returns 404) while preserving its database tombstone, immutable publication, native ownership and business-reference history. It is not a purge or merely disabling the entry. No automatic retry after an uncertain acknowledgement.
+      description: Requires connectors.write and expectedVersion. Enabled records and business references do not need to be cleared first. Deletion atomically disables and tombstones the catalog entry, supersedes unfinished publications and closes their outbox work. Historical records are retained and fail closed after the catalog entry is removed. No force or cascading deletion. Native registrations are retired asynchronously by the publisher after no enabled catalog references them; a registration shared by another enabled connector is retained. Stored credentials are retained. Successful deletion removes the resource from catalog reads (subsequent GET returns 404) while preserving its database tombstone, immutable publication, native ownership and business-reference history. It is not a purge or merely disabling the entry. Built-in connectors (entries with a server-managed builtinKey) are protected from deletion and return 409 BUILTIN_CONNECTOR_PROTECTED; disable them via PUT instead. No automatic retry after an uncertain acknowledgement.
       parameters:
         - name: expectedVersion
           in: query
@@ -137,6 +137,12 @@ paths:
       responses:
         '204':
           description: Catalog resource removed immediately; history and stored credentials retained, with native retirement completed asynchronously when applicable.
+        '409':
+          description: RFC 9457 problem. VERSION_CONFLICT when expectedVersion does not match the current record version, or BUILTIN_CONNECTOR_PROTECTED when attempting to delete a server-managed built-in connector (disable it instead).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
         default:
           $ref: '#/components/responses/Problem'
   /aep/v1/admin/connectors/{connectorId}/connectivity:
@@ -430,7 +436,7 @@ components:
         default: 50
   responses:
     Problem:
-      description: RFC 9457 problem. 400 INVALID_CONNECTOR (including secret-bearing source URLs or invalid cursors); 401 TOKEN_INVALID; 403 ACCESS_DENIED; 404 RESOURCE_NOT_FOUND; 409 VERSION_CONFLICT; 426 PROTOCOL_VERSION_UNSUPPORTED; 503 CONNECTOR_DEPENDENCY_UNAVAILABLE. Details must not include credentials, raw native errors or upstream bodies.
+      description: RFC 9457 problem. 400 INVALID_CONNECTOR (including secret-bearing source URLs or invalid cursors); 401 TOKEN_INVALID; 403 ACCESS_DENIED; 404 RESOURCE_NOT_FOUND; 409 VERSION_CONFLICT or BUILTIN_CONNECTOR_PROTECTED (built-in connectors cannot be deleted and may be disabled instead); 426 PROTOCOL_VERSION_UNSUPPORTED; 503 CONNECTOR_DEPENDENCY_UNAVAILABLE. Details must not include credentials, raw native errors or upstream bodies.
       content:
         application/problem+json:
           schema:

@@ -36,6 +36,42 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/aep/v1/public/branding": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Returns the license-clamped effective branding metadata for login screens, BFF HTML injection, and portal surfaces without requiring authentication. Supports ETag / If-None-Match conditional requests. */
+        get: operations["getPublicBranding"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/aep/v1/public/branding/assets/{slot}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slot: components["parameters"]["BrandingAssetSlot"];
+            };
+            cookie?: never;
+        };
+        /** @description Serves a sanitized branding visual asset (SVG/PNG/WebP/ICO) for the deployment without requiring authentication. Returns 404 when no asset is active or branding customization is not licensed. */
+        get: operations["getPublicBrandingAsset"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/aep/v1/auth/methods": {
         parameters: {
             query?: never;
@@ -112,6 +148,91 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["exchangeFederatedAuthorizationCode"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/aep/v1/auth/inbound/{sourceId}/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Verifies an IdP-initiated inbound SSO token or ticket (such as an OA menu jump sso_token) via an identity source plugin implementing InboundVerifier, enforcing one-time replay protection and issuing an AEP session or Hydra login completion redirect. */
+        post: operations["verifyInboundSsoToken"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/aep/v1/auth/sso/login-challenge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Inspects an Ory Hydra OIDC login challenge. When Hydra marks skip=true for an existing SSO session, the control service auto-accepts the login request and returns the redirect URL immediately. */
+        get: operations["getOIDCSSOLoginChallenge"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/aep/v1/auth/sso/login-complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Completes an Ory Hydra login challenge using the authenticated AEP caller session and returns Hydra's redirect URL. */
+        post: operations["completeOIDCSSOLogin"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/aep/v1/auth/sso/consent-complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Completes an Ory Hydra consent challenge for trusted first-party platform clients, populating fresh user profile and role claims in the issued ID token. */
+        post: operations["completeOIDCSSOConsent"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/aep/v1/auth/sso/logout-complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Accepts an Ory Hydra logout challenge and returns Hydra's post-logout redirect URL. */
+        post: operations["completeOIDCSSOLogout"];
         delete?: never;
         options?: never;
         head?: never;
@@ -614,6 +735,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/aep/v1/admin/users/{userId}/teams": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["patchUserTeams"];
+        trace?: never;
+    };
     "/aep/v1/admin/sessions": {
         parameters: {
             query?: never;
@@ -698,6 +835,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/aep/v1/admin/identity-plugins": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Requires the identity.read permission (or a full administrator). Returns the built-in and registered identity provider plugin catalog with declarative configFields and secretFields for dynamic UI rendering. */
+        get: operations["listIdentityPlugins"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/aep/v1/admin/identity-sources": {
         parameters: {
             query?: never;
@@ -726,7 +880,8 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        delete?: never;
+        /** @description Requires the identity.write permission (or a full administrator). Deletes an external identity source along with its encrypted secret. */
+        delete: operations["deleteIdentitySource"];
         options?: never;
         head?: never;
         /** @description Requires the identity.write permission (or a full administrator). Updates an external identity source display name, plaintext adapter config, or enabled state. config MUST NOT contain secret values. */
@@ -750,6 +905,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/aep/v1/admin/identity-sources/{sourceId}/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Requires the identity.write permission (or a full administrator). Executes a live connectivity and configuration test against the upstream identity provider. */
+        post: operations["testIdentitySource"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/aep/v1/admin/identity-sources/{sourceId}/sync": {
         parameters: {
             query?: never;
@@ -767,6 +939,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/aep/v1/admin/oidc-clients": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Requires the identity.read permission (or a full administrator). Lists OAuth2/OIDC relying party clients registered in the unified OIDC OP. */
+        get: operations["listOidcClients"];
+        put?: never;
+        /** @description Requires the identity.write permission (or a full administrator). Registers a new OIDC relying party client in the unified OIDC OP and returns its generated clientSecret once. */
+        post: operations["createOidcClient"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/aep/v1/admin/oidc-clients/{clientId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** @description Requires the identity.write permission (or a full administrator). Deletes a custom OIDC relying party client. Built-in first-party clients are protected. */
+        delete: operations["deleteOidcClient"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/aep/v1/admin/identity-sources/{sourceId}/mappings": {
         parameters: {
             query?: never;
@@ -778,7 +985,8 @@ export interface paths {
         get: operations["listIdentityMappings"];
         /** @description Requires the identity.write permission (or a full administrator). Creates or replaces the mapping of one external subject to one local user or team. Problem codes: 400 INVALID_IDENTITY_MAPPING; 404 RESOURCE_NOT_FOUND. */
         put: operations["upsertIdentityMapping"];
-        post?: never;
+        /** @description Requires identity.write. Creates an external user mapping on an enabled IM directory for an active human user in the same deployment. An existing mapping, including a disabled mapping, is never overwritten. Problem codes include INVALID_IDENTITY_MAPPING, RESOURCE_NOT_FOUND, and IDENTITY_MAPPING_EXISTS. */
+        post: operations["createIdentityMapping"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1267,6 +1475,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/aep/v1/admin/audit/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Streams administrative operation or authentication audit logs in JSONL (application/x-ndjson) or CSV (text/csv with UTF-8 BOM and formula injection protection) format for compliance archiving. Requires audit.read. */
+        get: operations["exportAdminAudit"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/aep/v1/admin/credentials": {
         parameters: {
             query?: never;
@@ -1295,6 +1520,7 @@ export interface paths {
         get: operations["getCredential"];
         put?: never;
         post?: never;
+        /** @description Deletes a credential after locking its row and verifying that no active reference exists. Soft-deleted connectors are detached instead of blocking deletion. An active model, client-credential, fallback-pool, connector, or gateway security reference returns 409 CREDENTIAL_IN_USE with referenceCount and references. */
         delete: operations["deleteCredential"];
         options?: never;
         head?: never;
@@ -1619,6 +1845,25 @@ export interface paths {
         options?: never;
         head?: never;
         patch: operations["updateModel"];
+        trace?: never;
+    };
+    "/aep/v1/admin/models/{modelId}/probe": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                modelId: components["parameters"]["ModelId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Triggers an immediate upstream health and metadata probe for one model and returns the updated descriptor. */
+        post: operations["probeModel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/aep/v1/admin/models/{modelId}/pricing": {
@@ -1977,6 +2222,88 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/aep/v1/admin/model-gateway/slots": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List model capability slots and alias projection */
+        get: operations["listModelCapabilitySlots"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/aep/v1/admin/model-gateway/slots/{slotName}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Create or update a model capability slot
+         * @description Changing a capability that would invalidate existing bindings returns MODEL_SLOT_IN_USE (409) with the affected references.
+         */
+        put: operations["putModelCapabilitySlot"];
+        post?: never;
+        /**
+         * Delete a model capability slot
+         * @description Returns MODEL_SLOT_IN_USE (409) while the slot is referenced. The problem includes a references array with field and optional teamId for each affected binding. Migrate or clear the bindings first.
+         */
+        delete: operations["deleteModelCapabilitySlot"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/aep/v1/admin/model-gateway/slots/{slotName}/targets/{modelId}/action": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Perform a granular drain, enable, or promote action on a slot target
+         * @description Draining the last enabled target returns LAST_ENABLED_TARGET (400). Promoting an embedding slot target with requireReindexOnChange returns EMBEDDING_REINDEX_REQUIRED (409) unless confirmReindex is true. Setting publish=true additionally requires data_plane.write and triggers an immediate data-plane publication.
+         */
+        post: operations["performModelSlotTargetAction"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/aep/v1/admin/model-gateway/consumer-bindings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get company brain, employee default, and team override model bindings */
+        get: operations["getModelConsumerBindings"];
+        /**
+         * Update company brain, knowledge, employee default, and team override model bindings
+         * @description Nonempty slot references must exist in the current deployment and match the field capability. Chat pools also accept compatible catalog model IDs when no slot has the same name. Invalid references return INVALID_CONSUMER_BINDINGS (422) with a violations array containing field, optional teamId, target, reason (not_found or capability_mismatch), expectedCapabilities and optional actualCapability.
+         */
+        put: operations["putModelConsumerBindings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/aep/v1/admin/data-plane/desired-state": {
         parameters: {
             query?: never;
@@ -2095,6 +2422,114 @@ export interface paths {
         /** @description Partially updates deployment runtime settings. An omitted field stays unchanged, while an explicit null clears the runtime override so the environment-configured value applies again. Values are validated before they are stored. */
         put: operations["updateDeploymentSettings"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/aep/v1/admin/branding": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Returns the deployment branding configuration across runtime overrides, environment defaults, effective license-clamped output, and license capability flags. Requires deployment.read. */
+        get: operations["getAdminBranding"];
+        put?: never;
+        post?: never;
+        /** @description Clears all stored runtime branding overrides (and optionally uploaded assets when includeAssets=true), restoring deployment environment defaults or built-in defaults. Requires deployment.write. */
+        delete: operations["resetAdminBranding"];
+        options?: never;
+        head?: never;
+        /** @description Partially updates deployment branding runtime overrides. Omitted fields remain unchanged; explicit null clears the runtime override for that field. Requires deployment.write and an active enterprise.branding license entitlement (hiding vendor attribution additionally requires enterprise.whitelabel). */
+        patch: operations["updateAdminBranding"];
+        trace?: never;
+    };
+    "/aep/v1/admin/branding/assets/{slot}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slot: components["parameters"]["BrandingAssetSlot"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** @description Uploads or replaces a deployment branding visual asset (SVG/PNG/WebP/ICO, max 256 KB; favicon max 64 KB). SVG content is strictly sanitized server-side. Requires deployment.write and enterprise.branding entitlement. */
+        put: operations["uploadAdminBrandingAsset"];
+        post?: never;
+        /** @description Removes a runtime-uploaded branding asset override for the given slot, falling back to deployment environment defaults or built-in defaults. Requires deployment.write. */
+        delete: operations["deleteAdminBrandingAsset"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/aep/v1/admin/maintenance/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Returns PostgreSQL database size, top 20 table storage and dead-tuple metrics, effective deployment retention policy, and the most recent retention run. Requires deployment.read. */
+        get: operations["getMaintenanceOverview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/aep/v1/admin/maintenance/policy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Returns the effective retention policy for the deployment (database override > environment variable > built-in default). Requires deployment.read. */
+        get: operations["getMaintenancePolicy"];
+        /** @description Partially updates deployment retention overrides. Omitted fields remain unchanged; explicit null clears the database override back to env or default. Enforces the 30-day audit compliance floor. Requires deployment.write. */
+        put: operations["updateMaintenancePolicy"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/aep/v1/admin/maintenance/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Lists recent retention cleanup runs ordered newest first. Requires deployment.read. */
+        get: operations["listMaintenanceRuns"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/aep/v1/admin/maintenance/cleanup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Runs a read-only dry-run estimate (dryRun=true) or triggers an immediate bounded retention cleanup run (dryRun=false). Returns 409 RETENTION_CLEANUP_IN_PROGRESS when another run holds the advisory lock. Requires deployment.write. */
+        post: operations["triggerMaintenanceCleanup"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2302,7 +2737,7 @@ export interface components {
         GatewayTestAccess: {
             modelId: string;
             /** @enum {string} */
-            protocol: "openai-compatible" | "anthropic";
+            protocol: "openai-compatible" | "anthropic" | "openai-realtime" | "system-one";
             /** Format: uri */
             baseUrl: string;
             path: string;
@@ -2451,6 +2886,85 @@ export interface components {
                 x: string;
             }[];
         };
+        /** @enum {string} */
+        BrandingTier: "standard" | "co_brand" | "white_label";
+        BrandingLocalizedText: {
+            zh?: string | null;
+            en?: string | null;
+        };
+        /** @enum {string} */
+        BrandingAssetSlot: "mark-light" | "mark-dark" | "wordmark-light" | "wordmark-dark" | "favicon";
+        BrandingAssetInfo: {
+            slot: components["schemas"]["BrandingAssetSlot"];
+            url: string;
+            mimeType: string;
+            sha256: string;
+            sizeBytes: number;
+            /** @enum {string} */
+            source: "override" | "env" | "default";
+        };
+        BrandingAssetsMap: {
+            markLight: components["schemas"]["BrandingAssetInfo"] | null;
+            markDark: components["schemas"]["BrandingAssetInfo"] | null;
+            wordmarkLight: components["schemas"]["BrandingAssetInfo"] | null;
+            wordmarkDark: components["schemas"]["BrandingAssetInfo"] | null;
+            favicon: components["schemas"]["BrandingAssetInfo"] | null;
+        };
+        BrandingVendorAttribution: {
+            visible: boolean;
+            lockedByLicense: boolean;
+            text: string;
+        };
+        /** @description Reserved forward-compatible extension slots (e.g. future mobile OEM packaging). */
+        BrandingExtensions: {
+            mobile?: {
+                [key: string]: unknown;
+            } | null;
+        };
+        /** @description License-clamped, publicly readable branding view consumed by login pages, BFF HTML injectors, and portal surfaces. */
+        EffectiveBranding: {
+            revision: string;
+            tier: components["schemas"]["BrandingTier"];
+            companyName: string | null;
+            productName: components["schemas"]["BrandingLocalizedText"];
+            productShortName: components["schemas"]["BrandingLocalizedText"];
+            productSubtitle: components["schemas"]["BrandingLocalizedText"];
+            adminConsoleName: components["schemas"]["BrandingLocalizedText"];
+            loginTitle: components["schemas"]["BrandingLocalizedText"];
+            loginSubtitle: components["schemas"]["BrandingLocalizedText"];
+            ssoButtonLabel: components["schemas"]["BrandingLocalizedText"];
+            copyrightText: string | null;
+            supportUrl: string | null;
+            assets: components["schemas"]["BrandingAssetsMap"];
+            vendorAttribution: components["schemas"]["BrandingVendorAttribution"];
+            extensions: components["schemas"]["BrandingExtensions"];
+        };
+        CredentialReference: {
+            id: string;
+            name: string;
+        };
+        GatewaySecurityReference: {
+            name: string;
+        };
+        CredentialReferences: {
+            models: components["schemas"]["CredentialReference"][];
+            clientModels: components["schemas"]["CredentialReference"][];
+            fallbackModels: components["schemas"]["CredentialReference"][];
+            connectors: components["schemas"]["CredentialReference"][];
+            gatewaySecurity: components["schemas"]["GatewaySecurityReference"][];
+        };
+        Problem: {
+            /** Format: uri */
+            type: string;
+            title: string;
+            status: number;
+            detail?: string;
+            code: string;
+            requestId?: string;
+            /** @description Present on CREDENTIAL_IN_USE conflicts; number of active references blocking deletion. */
+            referenceCount?: number;
+            references?: components["schemas"]["CredentialReferences"];
+        };
         Deployment: {
             id: string;
             name: string;
@@ -2460,8 +2974,12 @@ export interface components {
             /** @enum {string} */
             type: "password" | "federated";
             /** @enum {string|null} */
-            protocol?: "oidc" | "saml" | "custom" | null;
+            protocol?: "oidc" | "oauth2" | "saml" | "custom" | null;
             displayName: string;
+            icon?: string;
+            buttonText?: string;
+            sortOrder?: number;
+            visibleScopes?: string[];
         };
         /** @description Authentication methods enabled for the deployment. The built-in password method has the stable ID zhiyuan-password. Federated methods are optional and MUST NOT be returned unless a production identity adapter is configured. */
         AuthenticationMethods: {
@@ -2471,7 +2989,7 @@ export interface components {
             preferredMethodId?: string | null;
             methods: components["schemas"]["AuthenticationMethod"][];
         };
-        Problem: {
+        "Problem-2": {
             /** Format: uri-reference */
             type: string;
             title: string;
@@ -2542,6 +3060,33 @@ export interface components {
             redirectUri: string;
             codeVerifier: string;
         };
+        OIDCSSOLoginChallengeResponse: {
+            skip: boolean;
+            challenge?: string;
+            /** Format: uri */
+            redirectTo?: string;
+            deploymentId?: string;
+            requestedScope?: string[];
+            client?: {
+                clientId?: string;
+                clientName?: string;
+            };
+        };
+        OIDCSSOLoginCompleteRequest: {
+            loginChallenge: string;
+            /** @default true */
+            remember: boolean;
+        };
+        OIDCSSORedirectResponse: {
+            /** Format: uri */
+            redirectTo: string;
+        };
+        OIDCSSOConsentCompleteRequest: {
+            consentChallenge: string;
+        };
+        OIDCSSOLogoutCompleteRequest: {
+            logoutChallenge: string;
+        };
         RefreshRequest: {
             refreshToken: string;
             /** @description User session identifier. */
@@ -2610,24 +3155,21 @@ export interface components {
             sessionExpiresAt: string;
             passwordChangeRequired: boolean;
         };
-        "Problem-2": {
-            /** Format: uri */
-            type: string;
-            title: string;
-            status: number;
-            detail?: string;
-            code: string;
-            requestId?: string;
-        };
         LicenseLimits: {
             maxSeats: number | null;
+            /** @description AEP login sessions per deployment. */
             maxConcurrentSessions: number | null;
             maxDigitalEmployees: number | null;
+            /** @description Explicit Portal execution cap. Zero means unlimited. If absent or null, Portal retains the legacy session cap. */
+            maxConcurrentExecutions?: number | null;
         };
         LicenseUsage: {
             activeSeats: number;
+            /** @description Non-revoked AEP login sessions with a valid refresh token. */
             activeSessions: number;
             activeDigitalEmployees: number;
+            /** @description Distinct active human users with at least one active AEP login session. */
+            activeUsers?: number;
         };
         UserEntitlements: {
             licensed: boolean;
@@ -2637,6 +3179,7 @@ export interface components {
             edition: string | null;
             licenseId: string | null;
             customerId: string | null;
+            customerName?: string | null;
             deploymentId: string;
             /** Format: date-time */
             issuedAt: string | null;
@@ -2678,6 +3221,15 @@ export interface components {
                 watermark: string;
             };
             nextHeartbeatAfterSeconds: number;
+        };
+        "Problem-3": {
+            /** Format: uri */
+            type: string;
+            title: string;
+            status: number;
+            detail?: string;
+            code: string;
+            requestId?: string;
         };
         /** @enum {string} */
         ControlEventType: "skill.manifest.changed" | "plugin.manifest.changed" | "credential.assignments.changed" | "model.catalog.changed";
@@ -2935,6 +3487,9 @@ export interface components {
             enabled: boolean;
             /** Format: date-time */
             updatedAt: string;
+            /** @description Number of active references blocking deletion. Present on admin list and detail responses. */
+            referenceCount?: number;
+            references?: components["schemas"]["CredentialReferences"];
         };
         CredentialList: {
             credentials: components["schemas"]["CredentialMetadata"][];
@@ -2957,10 +3512,10 @@ export interface components {
         /** @enum {string} */
         ModelSourceType: "gateway" | "enterprise_open_source" | "local";
         /**
-         * @description Wire protocol the model gateway serves for this model. openai-compatible routes render through the ai-proxy WasmPlugin; anthropic routes render as a self-contained EnvoyFilter passthrough under a per-model path prefix; openai-realtime routes render as a WebSocket-capable EnvoyFilter passthrough under a per-model path prefix and are addressed at <gateway>/<model-slug>/v1/realtime?model=<modelId>. A model that also declares the rerank capability is addressed at <gateway>/v1/rerank and is served by the openai-compatible route with an ai-proxy capability mapping; its request body's model is forwarded unchanged. The path slug lowercases the model ID, replaces each non [a-z0-9-] character with a dash, trims surrounding dashes, truncates to 40 characters and trims again; an empty slug becomes model. The query retains the exact URL-encoded model ID.
+         * @description Wire protocol the model gateway serves for this model. openai-compatible routes render through the ai-proxy WasmPlugin; anthropic routes render as a self-contained EnvoyFilter passthrough under a per-model path prefix; openai-realtime routes render as a WebSocket-capable EnvoyFilter passthrough under a per-model path prefix and are addressed at <gateway>/<model-slug>/v1/realtime?model=<modelId>; system-one routes render as an HTTP EnvoyFilter passthrough for discriminative decision endpoints at <gateway>/<model-slug>/v1/systemone. A model that also declares the rerank capability is addressed at <gateway>/v1/rerank and is served by the openai-compatible route with an ai-proxy capability mapping; its request body's model is forwarded unchanged. The path slug lowercases the model ID, replaces each non [a-z0-9-] character with a dash, trims surrounding dashes, truncates to 40 characters and trims again; an empty slug becomes model. The query retains the exact URL-encoded model ID.
          * @enum {string}
          */
-        ModelProtocol: "openai-compatible" | "anthropic" | "openai-realtime";
+        ModelProtocol: "openai-compatible" | "anthropic" | "openai-realtime" | "system-one";
         /** @description Wire-level reasoning behavior a client must preserve through an OpenAI-compatible endpoint. */
         ModelReasoningCompatibility: {
             /** @enum {string} */
@@ -2995,7 +3550,22 @@ export interface components {
             /** @description Descriptive capability tags. Known values include text, rerank, vision, vision-ocr, tools, streaming, reasoning, and realtime-audio. A rerank model must use the openai-compatible protocol, must not also declare text, must point at a versioned service base endpoint such as /v1 (the gateway appends /rerank), and its catalog id equals its upstreamModel because the gateway does not rewrite the rerank request body's model. openai-realtime models must include realtime-audio; other protocols must not. */
             capabilities: string[];
             reasoningCompatibility?: components["schemas"]["ModelReasoningCompatibility"];
+            /** @description Administrator-configured context window override. */
             contextWindow?: number;
+            /** @description Administrator-configured maximum output tokens override. */
+            maxTokens?: number;
+            /** @description Upstream context window observed by active probing. */
+            readonly observedContextWindow?: number;
+            /** @description Upstream maximum output tokens observed by active probing. */
+            readonly observedMaxTokens?: number;
+            /** @description Capabilities observed directly from the upstream endpoint (e.g., /v1/models or /props). */
+            readonly observedCapabilities?: string[];
+            /** @description Effective context window (min of configured and observed when both exist, otherwise whichever is known). */
+            readonly effectiveContextWindow?: number;
+            /** @description Effective maximum output tokens (min of configured and observed when both exist, otherwise whichever is known). */
+            readonly effectiveMaxTokens?: number;
+            /** @description True when configured contextWindow exceeds observedContextWindow. */
+            readonly contextWindowConflict?: boolean;
             isDefault: boolean;
             enabled: boolean;
         };
@@ -3258,6 +3828,15 @@ export interface components {
             kind: components["schemas"]["IdentitySourceKind"];
             displayName: string;
             enabled: boolean;
+            adapter?: string;
+            icon?: string;
+            buttonText?: string;
+            sortOrder?: number;
+            visibleScopes?: string[];
+            accountLinkingPolicy?: string;
+            settings?: {
+                [key: string]: unknown;
+            };
         };
         IdentitySourcePage: {
             identitySources: components["schemas"]["IdentitySource"][];
@@ -3286,6 +3865,10 @@ export interface components {
         PutIdentitySourceSecretRequest: {
             clientSecret?: string;
             corpSecret?: string;
+            /** @description Generic secret key-value map for declarative or custom plugins. */
+            secrets?: {
+                [key: string]: string;
+            };
         };
         SyncIdentitySourceRequest: {
             /** @default false */
@@ -3323,6 +3906,12 @@ export interface components {
         };
         IdentityMappingResult: {
             sourceId: string;
+            externalId: string;
+            localSubjectId: string;
+        };
+        CreateIdentityMappingRequest: {
+            /** @enum {string} */
+            externalSubjectType: "user";
             externalId: string;
             localSubjectId: string;
         };
@@ -3603,6 +4192,8 @@ export interface components {
         License: {
             licenseId: string;
             customerId: string;
+            /** @description Vendor-signed display name of the licensed customer organization, when present. */
+            customerName?: string | null;
             deploymentId: string;
             digest: string;
             keyId: string;
@@ -3621,7 +4212,9 @@ export interface components {
              */
             graceEndsAt: string | null;
             features: string[];
+            /** @description Distinct users with a non-revoked activation for this license. */
             activeUsers: number;
+            limits?: components["schemas"]["LicenseLimits"] | null;
             /** Format: date-time */
             revokedAt?: string | null;
             /** Format: date-time */
@@ -3637,9 +4230,18 @@ export interface components {
         CurrentLicense: components["schemas"]["UserEntitlements"] & {
             license: components["schemas"]["License"] | null;
         };
+        LicenseClaimLimits: {
+            maxSeats?: number | null;
+            /** @description AEP login sessions per deployment. */
+            maxConcurrentSessions?: number | null;
+            maxDigitalEmployees?: number | null;
+            /** @description Portal execution slots. Zero means unlimited. If absent or null, Portal retains the legacy session cap. */
+            maxConcurrentExecutions?: number | null;
+        };
         LicenseClaims: {
             licenseId: string;
             customerId: string;
+            customerName?: string;
             deploymentId: string;
             /** @constant */
             edition: "enterprise";
@@ -3656,6 +4258,7 @@ export interface components {
             maintenanceUntil?: string | null;
             graceDays: number;
             features: string[];
+            limits?: components["schemas"]["LicenseClaimLimits"];
         };
         LicenseImportRequest: {
             /** @description Complete vendor-signed license envelope. Private keys are never accepted. */
@@ -4059,6 +4662,7 @@ export interface components {
             capabilities: string[];
             reasoningCompatibility?: components["schemas"]["ModelReasoningCompatibility"];
             contextWindow?: number;
+            maxTokens?: number;
             isDefault: boolean;
             enabled: boolean;
             /** @description Disables upstream TLS certificate and SAN verification when explicitly opted out by an administrator. Defaults to false. */
@@ -4089,7 +4693,10 @@ export interface components {
             /** @description Descriptive capability tags. Adding rerank requires the row to be openai-compatible with a versioned service base endpoint and no text capability; otherwise the PATCH returns 400 INVALID_MODEL. */
             capabilities?: string[];
             reasoningCompatibility?: components["schemas"]["ModelReasoningCompatibility"] | null;
-            contextWindow?: number;
+            /** @description Positive integer override, or null to clear the manual override and follow upstream observed metadata. */
+            contextWindow?: number | null;
+            /** @description Positive integer override for max output tokens, or null to clear the manual override. */
+            maxTokens?: number | null;
             isDefault?: boolean;
             enabled?: boolean;
             /** @description Disables upstream TLS certificate and SAN verification when explicitly opted out by an administrator. Defaults to false. */
@@ -4191,14 +4798,14 @@ export interface components {
             runtimeVerified: boolean;
         };
         /** @enum {string} */
-        GatewayMetricDefinitionId: "ai_input_tokens" | "ai_output_tokens" | "ai_usage_completed_calls" | "ai_detected_failures" | "ai_usage_mean_first_token_duration" | "ai_usage_mean_service_duration" | "gateway_log_input_tokens" | "gateway_log_output_tokens" | "gateway_access_requests" | "gateway_http_errors" | "gateway_log_mean_first_token_duration" | "gateway_log_mean_service_duration" | "gateway_log_p95_first_token_duration" | "gateway_log_p99_first_token_duration" | "gateway_log_p95_service_duration" | "gateway_log_p99_service_duration" | "gateway_log_mean_tpot" | "estimated_model_cost" | "envoy_downstream_qps" | "envoy_upstream_qps" | "envoy_downstream_non_5xx_ratio" | "envoy_upstream_non_5xx_ratio" | "authorizer_http_requests";
+        GatewayMetricDefinitionId: "ai_input_tokens" | "ai_output_tokens" | "ai_usage_completed_calls" | "ai_detected_failures" | "ai_usage_mean_first_token_duration" | "ai_usage_mean_service_duration" | "gateway_log_input_tokens" | "gateway_log_output_tokens" | "gateway_access_requests" | "gateway_http_errors" | "gateway_log_mean_first_token_duration" | "gateway_log_mean_service_duration" | "gateway_log_p95_first_token_duration" | "gateway_log_p99_first_token_duration" | "gateway_log_p95_service_duration" | "gateway_log_p99_service_duration" | "gateway_log_mean_tpot" | "estimated_model_cost" | "envoy_downstream_qps" | "envoy_upstream_qps" | "envoy_downstream_non_5xx_ratio" | "envoy_upstream_non_5xx_ratio" | "authorizer_http_requests" | "envoy_outlier_ejections" | "envoy_fallback_calls" | "aep_model_health_unhealthy";
         /** @description Query metadata, not calculated telemetry. Counters are per-lookback-window values, not totals for the complete selected period. AEP does not aggregate returned points. */
         GatewayMetricDefinition: {
             id: components["schemas"]["GatewayMetricDefinitionId"];
             /** @enum {string} */
-            unit: "tokens" | "requests" | "milliseconds" | "milliseconds_per_token" | "requests_per_second" | "ratio" | "currency";
+            unit: "tokens" | "requests" | "milliseconds" | "milliseconds_per_token" | "requests_per_second" | "ratio" | "currency" | "ejections" | "models";
             /** @enum {string} */
-            aggregation: "counter_increase" | "log_count" | "log_sum" | "counter_rate_mean" | "log_mean" | "log_quantile_p95" | "log_quantile_p99" | "log_tpot_mean" | "estimated_cost" | "instantaneous_rate" | "non_5xx_ratio";
+            aggregation: "counter_increase" | "log_count" | "log_sum" | "counter_rate_mean" | "log_mean" | "log_quantile_p95" | "log_quantile_p99" | "log_tpot_mean" | "estimated_cost" | "instantaneous_rate" | "non_5xx_ratio" | "gauge";
             /** @description Native query lookback; 120 for rate queries, otherwise the requested step (default 60). Distinct from the output sampling interval. */
             windowSeconds: number;
             /** @enum {string} */
@@ -4286,6 +4893,69 @@ export interface components {
             revision: string | null;
             runtimeVerified: boolean;
         };
+        /** @description Latest active probe health status for a concrete model target referenced by a capability slot. */
+        SlotTargetHealth: {
+            healthStatus: string;
+            /** Format: date-time */
+            healthCheckedAt?: string;
+            /** Format: date-time */
+            healthSince?: string;
+            healthDetail?: string;
+            enabled: boolean;
+        };
+        /** @description Summary of a data-plane publication triggered immediately after a slot write or target action. */
+        SlotPublicationSummary: {
+            operationId: string;
+            status: string;
+            targetRevision: string;
+        };
+        /** @description Logical model capability slot with routing policy and aggregated target metadata. */
+        ModelCapabilitySlot: {
+            name: string;
+            displayName?: string;
+            capability: string;
+            consumerScope?: string[];
+            routing: {
+                [key: string]: unknown;
+            };
+            immutableConstraints?: {
+                [key: string]: unknown;
+            };
+            /** Format: int64 */
+            version?: number;
+            /** @description Minimum effective context window across all enabled target models in this slot. */
+            readonly effectiveContextWindow?: number;
+            /** @description Intersection of capabilities supported by all enabled target models in this slot. */
+            readonly commonCapabilities: string[];
+            /** @description Operational warnings (missing slot capability, large window disparity, contextWindowConflict, mixed protocols, missing or disabled targets). */
+            readonly warnings: string[];
+            /** @description Per-target model active health status snapshot keyed by modelId. */
+            readonly targetHealth?: {
+                [key: string]: components["schemas"]["SlotTargetHealth"];
+            };
+            /** Format: date-time */
+            updatedAt?: string;
+            publication?: components["schemas"]["SlotPublicationSummary"];
+        };
+        ModelCapabilitySlotList: {
+            slots: components["schemas"]["ModelCapabilitySlot"][];
+            aliasProjection: {
+                [key: string]: string;
+            };
+        };
+        /** @description Granular one-click operational action on a single target model within a capability slot. */
+        SlotTargetActionRequest: {
+            /** @enum {string} */
+            action: "drain" | "enable" | "promote";
+            /** Format: int64 */
+            expectedVersion?: number;
+            publish?: boolean;
+            confirmReindex?: boolean;
+        };
+        SlotTargetActionResponse: {
+            slot: components["schemas"]["ModelCapabilitySlot"];
+            publication?: components["schemas"]["SlotPublicationSummary"];
+        };
         /** @description One deployment-level runtime setting with its override and resolution state. */
         DeploymentSettingValue: {
             /** @description Runtime override stored in the control plane; null when no override is set. */
@@ -4347,6 +5017,127 @@ export interface components {
             computeIdleHibernateSeconds?: number | null;
             /** @description New maximum number of concurrent employee runtime instances for the deployment. Null clears the override so the AEP_COMPUTE_CONCURRENCY_CAP environment value applies again. */
             computeConcurrencyCap?: number | null;
+        };
+        BrandingLicenseCapability: {
+            tier: components["schemas"]["BrandingTier"];
+            enforced: boolean;
+            /** @enum {string} */
+            status: "unlicensed" | "enterprise-active" | "enterprise-grace" | "enterprise-expired";
+            canCustomizeBranding: boolean;
+            canHideVendorAttribution: boolean;
+            licensedCustomerName: string | null;
+        };
+        /** @description Stored branding text and attribution fields for one configuration layer (runtime override or deployment env defaults). */
+        AdminBrandingConfig: {
+            companyName?: string | null;
+            productName?: components["schemas"]["BrandingLocalizedText"] | null;
+            productShortName?: components["schemas"]["BrandingLocalizedText"] | null;
+            productSubtitle?: components["schemas"]["BrandingLocalizedText"] | null;
+            adminConsoleName?: components["schemas"]["BrandingLocalizedText"] | null;
+            loginTitle?: components["schemas"]["BrandingLocalizedText"] | null;
+            loginSubtitle?: components["schemas"]["BrandingLocalizedText"] | null;
+            ssoButtonLabel?: components["schemas"]["BrandingLocalizedText"] | null;
+            copyrightText?: string | null;
+            supportUrl?: string | null;
+            hideVendorAttribution?: boolean | null;
+        };
+        AdminBrandingResponse: {
+            capability: components["schemas"]["BrandingLicenseCapability"];
+            override: components["schemas"]["AdminBrandingConfig"];
+            envDefaults: components["schemas"]["AdminBrandingConfig"];
+            effective: components["schemas"]["EffectiveBranding"];
+            /** Format: date-time */
+            updatedAt: string | null;
+        };
+        DatabaseTableStat: {
+            name: string;
+            /** Format: int64 */
+            totalBytes: number;
+            /** Format: int64 */
+            tableBytes: number;
+            /** Format: int64 */
+            indexBytes: number;
+            /** Format: int64 */
+            liveTuples: number;
+            /** Format: int64 */
+            deadTuples: number;
+            deadRatio: number;
+        };
+        DatabaseOverview: {
+            name: string;
+            /** Format: int64 */
+            sizeBytes: number;
+            tables: components["schemas"]["DatabaseTableStat"][];
+        };
+        RetentionBoolSetting: {
+            override: boolean | null;
+            effectiveValue: boolean;
+            /** @enum {string} */
+            source: "override" | "env" | "default";
+        };
+        RetentionDaysSetting: {
+            override: number | null;
+            effectiveValue: number;
+            /** @enum {string} */
+            source: "override" | "env" | "default";
+            minDays: number;
+            maxDays: number;
+        };
+        RetentionPolicy: {
+            enabled: components["schemas"]["RetentionBoolSetting"];
+            auditRetentionDays: components["schemas"]["RetentionDaysSetting"];
+            telemetryRetentionDays: components["schemas"]["RetentionDaysSetting"];
+            operationalRetentionDays: components["schemas"]["RetentionDaysSetting"];
+            connectorOperationalRetentionDays: components["schemas"]["RetentionDaysSetting"];
+            cleanupIntervalSeconds: number;
+            batchSize: number;
+            updatedBy: string | null;
+            /** Format: date-time */
+            updatedAt: string | null;
+        };
+        RetentionRun: {
+            id: string;
+            /** @enum {string} */
+            source: "aep";
+            /** @enum {string} */
+            trigger: "scheduled" | "manual" | "dry_run";
+            triggeredBy: string;
+            /** @enum {string} */
+            status: "succeeded" | "failed" | "skipped";
+            /** Format: date-time */
+            startedAt: string;
+            /** Format: date-time */
+            finishedAt: string | null;
+            /** Format: int64 */
+            durationMs: number;
+            /** Format: int64 */
+            totalDeleted: number;
+            details: {
+                [key: string]: number;
+            };
+            errorMessage: string;
+        };
+        MaintenanceOverview: {
+            database: components["schemas"]["DatabaseOverview"];
+            policy: components["schemas"]["RetentionPolicy"];
+            lastRun: components["schemas"]["RetentionRun"] | null;
+        };
+        RetentionPolicyEnvelope: {
+            policy: components["schemas"]["RetentionPolicy"];
+        };
+        RetentionPolicyUpdate: {
+            enabled?: boolean | null;
+            auditRetentionDays?: number | null;
+            telemetryRetentionDays?: number | null;
+            operationalRetentionDays?: number | null;
+            connectorOperationalRetentionDays?: number | null;
+        };
+        RetentionRunList: {
+            runs: components["schemas"]["RetentionRun"][];
+        };
+        RetentionCleanupRequest: {
+            /** @default false */
+            dryRun: boolean;
         };
         /** @description One deployment-owned compute tier for digital-employee runtime instances. */
         ComputeTier: {
@@ -4415,6 +5206,15 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
+        /** @description AEP Problem Details */
+        "Problem-2": {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem-2"];
+            };
+        };
         /** @description AEP session tokens. The model token is issued at login or refresh and is validated locally by the Model Gateway without a per-request authorization call to the Control Service. */
         TokenResponse: {
             headers: {
@@ -4425,12 +5225,12 @@ export interface components {
             };
         };
         /** @description AEP Problem Details */
-        "Problem-2": {
+        "Problem-3": {
             headers: {
                 [name: string]: unknown;
             };
             content: {
-                "application/problem+json": components["schemas"]["Problem-2"];
+                "application/problem+json": components["schemas"]["Problem-3"];
             };
         };
         /** @description Skill resource */
@@ -4561,6 +5361,7 @@ export interface components {
         };
     };
     parameters: {
+        BrandingAssetSlot: components["schemas"]["BrandingAssetSlot"];
         AepProtocolVersion: "1.0";
         RequestId: string;
         Limit: number;
@@ -4631,6 +5432,69 @@ export interface operations {
             };
         };
     };
+    getPublicBranding: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Effective deployment branding */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EffectiveBranding"];
+                };
+            };
+            /** @description Branding unchanged for the supplied ETag */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getPublicBrandingAsset: {
+        parameters: {
+            query?: {
+                /** @description Optional SHA-256 content version fingerprint for immutable caching. */
+                v?: string;
+            };
+            header?: never;
+            path: {
+                slot: components["parameters"]["BrandingAssetSlot"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Sanitized visual asset bytes */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/svg+xml": string;
+                    "image/png": string;
+                    "image/webp": string;
+                    "image/x-icon": string;
+                };
+            };
+            /** @description Asset unchanged for the supplied ETag */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: components["responses"]["Problem"];
+        };
+    };
     getAuthenticationMethods: {
         parameters: {
             query?: {
@@ -4651,7 +5515,7 @@ export interface operations {
                     "application/json": components["schemas"]["AuthenticationMethods"];
                 };
             };
-            404: components["responses"]["Problem"];
+            404: components["responses"]["Problem-2"];
         };
     };
     loginWithPassword: {
@@ -4668,9 +5532,9 @@ export interface operations {
         };
         responses: {
             200: components["responses"]["TokenResponse"];
-            400: components["responses"]["Problem"];
-            401: components["responses"]["Problem"];
-            429: components["responses"]["Problem"];
+            400: components["responses"]["Problem-2"];
+            401: components["responses"]["Problem-2"];
+            429: components["responses"]["Problem-2"];
         };
     };
     changePassword: {
@@ -4695,8 +5559,8 @@ export interface operations {
                     "application/json": components["schemas"]["TokenResponse"];
                 };
             };
-            400: components["responses"]["Problem"];
-            401: components["responses"]["Problem"];
+            400: components["responses"]["Problem-2"];
+            401: components["responses"]["Problem-2"];
         };
     };
     startFederatedLogin: {
@@ -4721,8 +5585,8 @@ export interface operations {
                     "application/json": components["schemas"]["FederatedLoginStartResponse"];
                 };
             };
-            400: components["responses"]["Problem"];
-            404: components["responses"]["Problem"];
+            400: components["responses"]["Problem-2"];
+            404: components["responses"]["Problem-2"];
         };
     };
     exchangeFederatedAuthorizationCode: {
@@ -4739,8 +5603,156 @@ export interface operations {
         };
         responses: {
             200: components["responses"]["TokenResponse"];
-            400: components["responses"]["Problem"];
-            401: components["responses"]["Problem"];
+            400: components["responses"]["Problem-2"];
+            401: components["responses"]["Problem-2"];
+        };
+    };
+    verifyInboundSsoToken: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sourceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    token: string;
+                    params?: {
+                        [key: string]: string;
+                    };
+                    loginChallenge?: string;
+                    deploymentId?: string;
+                    client?: components["schemas"]["ClientIdentity"];
+                };
+            };
+        };
+        responses: {
+            /** @description Inbound token verified and session issued (or Hydra redirect returned) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            400: components["responses"]["Problem-2"];
+            401: components["responses"]["Problem-2"];
+            403: components["responses"]["Problem-2"];
+            404: components["responses"]["Problem-2"];
+        };
+    };
+    getOIDCSSOLoginChallenge: {
+        parameters: {
+            query: {
+                login_challenge: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Login challenge state */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OIDCSSOLoginChallengeResponse"];
+                };
+            };
+            400: components["responses"]["Problem-2"];
+            404: components["responses"]["Problem-2"];
+            502: components["responses"]["Problem-2"];
+        };
+    };
+    completeOIDCSSOLogin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OIDCSSOLoginCompleteRequest"];
+            };
+        };
+        responses: {
+            /** @description Login accepted */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OIDCSSORedirectResponse"];
+                };
+            };
+            400: components["responses"]["Problem-2"];
+            401: components["responses"]["Problem-2"];
+            404: components["responses"]["Problem-2"];
+            502: components["responses"]["Problem-2"];
+        };
+    };
+    completeOIDCSSOConsent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OIDCSSOConsentCompleteRequest"];
+            };
+        };
+        responses: {
+            /** @description Consent accepted */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OIDCSSORedirectResponse"];
+                };
+            };
+            400: components["responses"]["Problem-2"];
+            403: components["responses"]["Problem-2"];
+            404: components["responses"]["Problem-2"];
+            502: components["responses"]["Problem-2"];
+        };
+    };
+    completeOIDCSSOLogout: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OIDCSSOLogoutCompleteRequest"];
+            };
+        };
+        responses: {
+            /** @description Logout accepted */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OIDCSSORedirectResponse"];
+                };
+            };
+            400: components["responses"]["Problem-2"];
+            404: components["responses"]["Problem-2"];
+            502: components["responses"]["Problem-2"];
         };
     };
     refreshAuthenticationSession: {
@@ -4757,7 +5769,7 @@ export interface operations {
         };
         responses: {
             200: components["responses"]["TokenResponse"];
-            401: components["responses"]["Problem"];
+            401: components["responses"]["Problem-2"];
         };
     };
     logoutAuthenticationSession: {
@@ -4780,7 +5792,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            401: components["responses"]["Problem"];
+            401: components["responses"]["Problem-2"];
         };
     };
     activateDeploymentLicense: {
@@ -4805,9 +5817,9 @@ export interface operations {
                     "application/json": components["schemas"]["EntitlementTokenResponse"];
                 };
             };
-            400: components["responses"]["Problem"];
-            401: components["responses"]["Problem"];
-            403: components["responses"]["Problem"];
+            400: components["responses"]["Problem-2"];
+            401: components["responses"]["Problem-2"];
+            403: components["responses"]["Problem-2"];
         };
     };
     getCurrentIdentity: {
@@ -4828,7 +5840,7 @@ export interface operations {
                     "application/json": components["schemas"]["CurrentIdentity"];
                 };
             };
-            401: components["responses"]["Problem-2"];
+            401: components["responses"]["Problem"];
         };
     };
     getUserEntitlements: {
@@ -4849,8 +5861,8 @@ export interface operations {
                     "application/json": components["schemas"]["UserEntitlements"];
                 };
             };
-            401: components["responses"]["Problem-2"];
-            500: components["responses"]["Problem-2"];
+            401: components["responses"]["Problem"];
+            500: components["responses"]["Problem"];
         };
     };
     getOwnUserProfile: {
@@ -4871,7 +5883,7 @@ export interface operations {
                     "application/json": components["schemas"]["UserProfile"];
                 };
             };
-            401: components["responses"]["Problem-2"];
+            401: components["responses"]["Problem"];
         };
     };
     updateOwnUserProfile: {
@@ -4896,8 +5908,8 @@ export interface operations {
                     "application/json": components["schemas"]["UserProfile"];
                 };
             };
-            400: components["responses"]["Problem-2"];
-            401: components["responses"]["Problem-2"];
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
         };
     };
     listUserProfiles: {
@@ -4921,8 +5933,8 @@ export interface operations {
                     "application/json": components["schemas"]["UserProfileBatchResponse"];
                 };
             };
-            400: components["responses"]["Problem-2"];
-            401: components["responses"]["Problem-2"];
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
         };
     };
     reportUserHeartbeat: {
@@ -4950,8 +5962,8 @@ export interface operations {
                     "application/json": components["schemas"]["HeartbeatResponse"];
                 };
             };
-            400: components["responses"]["Problem-2"];
-            401: components["responses"]["Problem-2"];
+            400: components["responses"]["Problem-3"];
+            401: components["responses"]["Problem-3"];
         };
     };
     listUserControlEvents: {
@@ -4984,7 +5996,7 @@ export interface operations {
                     "application/json": components["schemas"]["ControlEventPage"];
                 };
             };
-            401: components["responses"]["Problem-2"];
+            401: components["responses"]["Problem-3"];
         };
     };
     acknowledgeControlEvent: {
@@ -5012,8 +6024,8 @@ export interface operations {
                 };
                 content?: never;
             };
-            404: components["responses"]["Problem-2"];
-            409: components["responses"]["Problem-2"];
+            404: components["responses"]["Problem-3"];
+            409: components["responses"]["Problem-3"];
         };
     };
     reportControlEventResult: {
@@ -5041,8 +6053,8 @@ export interface operations {
                 };
                 content?: never;
             };
-            404: components["responses"]["Problem-2"];
-            409: components["responses"]["Problem-2"];
+            404: components["responses"]["Problem-3"];
+            409: components["responses"]["Problem-3"];
         };
     };
     getSkillManifest: {
@@ -5073,7 +6085,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            401: components["responses"]["Problem-2"];
+            401: components["responses"]["Problem"];
         };
     };
     getEmployeeSkillCatalog: {
@@ -5094,8 +6106,8 @@ export interface operations {
                     "application/json": components["schemas"]["SkillCatalog"];
                 };
             };
-            401: components["responses"]["Problem-2"];
-            500: components["responses"]["Problem-2"];
+            401: components["responses"]["Problem"];
+            500: components["responses"]["Problem"];
         };
     };
     selectEmployeeSkill: {
@@ -5123,10 +6135,10 @@ export interface operations {
                     "application/json": components["schemas"]["SkillSelection"];
                 };
             };
-            400: components["responses"]["Problem-2"];
-            403: components["responses"]["Problem-2"];
-            404: components["responses"]["Problem-2"];
-            409: components["responses"]["Problem-2"];
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
         };
     };
     disableEmployeeSkill: {
@@ -5150,8 +6162,8 @@ export interface operations {
                     "application/json": components["schemas"]["SkillSelection"];
                 };
             };
-            400: components["responses"]["Problem-2"];
-            404: components["responses"]["Problem-2"];
+            400: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
         };
     };
     downloadSkillPackage: {
@@ -5175,11 +6187,11 @@ export interface operations {
                     "application/zip": string;
                 };
             };
-            400: components["responses"]["Problem-2"];
-            403: components["responses"]["Problem-2"];
-            404: components["responses"]["Problem-2"];
-            410: components["responses"]["Problem-2"];
-            503: components["responses"]["Problem-2"];
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            410: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
         };
     };
     reportSkillSyncResult: {
@@ -5202,7 +6214,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            400: components["responses"]["Problem-2"];
+            400: components["responses"]["Problem"];
         };
     };
     uploadEventBatch: {
@@ -5227,8 +6239,8 @@ export interface operations {
                     "application/json": components["schemas"]["EventBatchResponse"];
                 };
             };
-            400: components["responses"]["Problem-2"];
-            413: components["responses"]["Problem-2"];
+            400: components["responses"]["Problem"];
+            413: components["responses"]["Problem"];
         };
     };
     listUserCredentials: {
@@ -5276,8 +6288,8 @@ export interface operations {
                     "application/json": components["schemas"]["ResolvedCredential"];
                 };
             };
-            403: components["responses"]["Problem-2"];
-            404: components["responses"]["Problem-2"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
         };
     };
     listUserModels: {
@@ -5323,8 +6335,8 @@ export interface operations {
                     "application/json": components["schemas"]["PlatformUserPage"];
                 };
             };
-            401: components["responses"]["Problem"];
-            403: components["responses"]["Problem"];
+            401: components["responses"]["Problem-2"];
+            403: components["responses"]["Problem-2"];
         };
     };
     createPlatformUser: {
@@ -5349,9 +6361,9 @@ export interface operations {
                     "application/json": components["schemas"]["PlatformUser"];
                 };
             };
-            400: components["responses"]["Problem"];
-            403: components["responses"]["Problem"];
-            409: components["responses"]["Problem"];
+            400: components["responses"]["Problem-2"];
+            403: components["responses"]["Problem-2"];
+            409: components["responses"]["Problem-2"];
         };
     };
     importPlatformUsers: {
@@ -5376,15 +6388,15 @@ export interface operations {
                     "application/json": components["schemas"]["ImportPlatformUsersResponse"];
                 };
             };
-            400: components["responses"]["Problem"];
-            403: components["responses"]["Problem"];
+            400: components["responses"]["Problem-2"];
+            403: components["responses"]["Problem-2"];
             /** @description No row could be created: the problem document carries the import result counts and the rejected rows as extension members. */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/problem+json": components["schemas"]["Problem"] & components["schemas"]["ImportPlatformUsersResponse"];
+                    "application/problem+json": components["schemas"]["Problem-2"] & components["schemas"]["ImportPlatformUsersResponse"];
                 };
             };
         };
@@ -5409,8 +6421,8 @@ export interface operations {
                     "application/json": components["schemas"]["PlatformUser"];
                 };
             };
-            403: components["responses"]["Problem"];
-            404: components["responses"]["Problem"];
+            403: components["responses"]["Problem-2"];
+            404: components["responses"]["Problem-2"];
         };
     };
     deletePlatformUser: {
@@ -5431,8 +6443,8 @@ export interface operations {
                 };
                 content?: never;
             };
-            403: components["responses"]["Problem"];
-            404: components["responses"]["Problem"];
+            403: components["responses"]["Problem-2"];
+            404: components["responses"]["Problem-2"];
         };
     };
     updatePlatformUser: {
@@ -5459,9 +6471,9 @@ export interface operations {
                     "application/json": components["schemas"]["PlatformUser"];
                 };
             };
-            400: components["responses"]["Problem"];
-            403: components["responses"]["Problem"];
-            404: components["responses"]["Problem"];
+            400: components["responses"]["Problem-2"];
+            403: components["responses"]["Problem-2"];
+            404: components["responses"]["Problem-2"];
         };
     };
     resetPlatformUserPassword: {
@@ -5486,10 +6498,10 @@ export interface operations {
                 };
                 content?: never;
             };
-            400: components["responses"]["Problem"];
-            403: components["responses"]["Problem"];
-            404: components["responses"]["Problem"];
-            409: components["responses"]["Problem"];
+            400: components["responses"]["Problem-2"];
+            403: components["responses"]["Problem-2"];
+            404: components["responses"]["Problem-2"];
+            409: components["responses"]["Problem-2"];
         };
     };
     listPermissions: {
@@ -5510,8 +6522,8 @@ export interface operations {
                     "application/json": components["schemas"]["PermissionPage"];
                 };
             };
-            401: components["responses"]["Problem"];
-            403: components["responses"]["Problem"];
+            401: components["responses"]["Problem-2"];
+            403: components["responses"]["Problem-2"];
         };
     };
     listRoles: {
@@ -5535,8 +6547,8 @@ export interface operations {
                     "application/json": components["schemas"]["RolePage"];
                 };
             };
-            401: components["responses"]["Problem"];
-            403: components["responses"]["Problem"];
+            401: components["responses"]["Problem-2"];
+            403: components["responses"]["Problem-2"];
         };
     };
     createRole: {
@@ -5561,9 +6573,9 @@ export interface operations {
                     "application/json": components["schemas"]["Role"];
                 };
             };
-            400: components["responses"]["Problem"];
-            403: components["responses"]["Problem"];
-            409: components["responses"]["Problem"];
+            400: components["responses"]["Problem-2"];
+            403: components["responses"]["Problem-2"];
+            409: components["responses"]["Problem-2"];
         };
     };
     getRole: {
@@ -5586,9 +6598,9 @@ export interface operations {
                     "application/json": components["schemas"]["Role"];
                 };
             };
-            401: components["responses"]["Problem"];
-            403: components["responses"]["Problem"];
-            404: components["responses"]["Problem"];
+            401: components["responses"]["Problem-2"];
+            403: components["responses"]["Problem-2"];
+            404: components["responses"]["Problem-2"];
         };
     };
     deleteRole: {
@@ -5609,10 +6621,10 @@ export interface operations {
                 };
                 content?: never;
             };
-            401: components["responses"]["Problem"];
-            403: components["responses"]["Problem"];
-            404: components["responses"]["Problem"];
-            409: components["responses"]["Problem"];
+            401: components["responses"]["Problem-2"];
+            403: components["responses"]["Problem-2"];
+            404: components["responses"]["Problem-2"];
+            409: components["responses"]["Problem-2"];
         };
     };
     updateRole: {
@@ -5639,11 +6651,11 @@ export interface operations {
                     "application/json": components["schemas"]["Role"];
                 };
             };
-            400: components["responses"]["Problem"];
-            401: components["responses"]["Problem"];
-            403: components["responses"]["Problem"];
-            404: components["responses"]["Problem"];
-            409: components["responses"]["Problem"];
+            400: components["responses"]["Problem-2"];
+            401: components["responses"]["Problem-2"];
+            403: components["responses"]["Problem-2"];
+            404: components["responses"]["Problem-2"];
+            409: components["responses"]["Problem-2"];
         };
     };
     listTeams: {
@@ -5667,8 +6679,8 @@ export interface operations {
                     "application/json": components["schemas"]["TeamPage"];
                 };
             };
-            401: components["responses"]["Problem"];
-            403: components["responses"]["Problem"];
+            401: components["responses"]["Problem-2"];
+            403: components["responses"]["Problem-2"];
         };
     };
     createTeam: {
@@ -5693,9 +6705,9 @@ export interface operations {
                     "application/json": components["schemas"]["Team"];
                 };
             };
-            400: components["responses"]["Problem"];
-            403: components["responses"]["Problem"];
-            409: components["responses"]["Problem"];
+            400: components["responses"]["Problem-2"];
+            403: components["responses"]["Problem-2"];
+            409: components["responses"]["Problem-2"];
         };
     };
     getTeam: {
@@ -5718,9 +6730,9 @@ export interface operations {
                     "application/json": components["schemas"]["Team"];
                 };
             };
-            401: components["responses"]["Problem"];
-            403: components["responses"]["Problem"];
-            404: components["responses"]["Problem"];
+            401: components["responses"]["Problem-2"];
+            403: components["responses"]["Problem-2"];
+            404: components["responses"]["Problem-2"];
         };
     };
     deleteTeam: {
@@ -5741,10 +6753,10 @@ export interface operations {
                 };
                 content?: never;
             };
-            401: components["responses"]["Problem"];
-            403: components["responses"]["Problem"];
-            404: components["responses"]["Problem"];
-            409: components["responses"]["Problem"];
+            401: components["responses"]["Problem-2"];
+            403: components["responses"]["Problem-2"];
+            404: components["responses"]["Problem-2"];
+            409: components["responses"]["Problem-2"];
         };
     };
     updateTeam: {
@@ -5771,11 +6783,11 @@ export interface operations {
                     "application/json": components["schemas"]["Team"];
                 };
             };
-            400: components["responses"]["Problem"];
-            401: components["responses"]["Problem"];
-            403: components["responses"]["Problem"];
-            404: components["responses"]["Problem"];
-            409: components["responses"]["Problem"];
+            400: components["responses"]["Problem-2"];
+            401: components["responses"]["Problem-2"];
+            403: components["responses"]["Problem-2"];
+            404: components["responses"]["Problem-2"];
+            409: components["responses"]["Problem-2"];
         };
     };
     replaceUserRBAC: {
@@ -5802,9 +6814,44 @@ export interface operations {
                     "application/json": components["schemas"]["UserRBAC"];
                 };
             };
-            400: components["responses"]["Problem"];
-            403: components["responses"]["Problem"];
-            404: components["responses"]["Problem"];
+            400: components["responses"]["Problem-2"];
+            403: components["responses"]["Problem-2"];
+            404: components["responses"]["Problem-2"];
+        };
+    };
+    patchUserTeams: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userId: components["parameters"]["UserId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    teamIds: string[];
+                };
+            };
+        };
+        responses: {
+            /** @description User team bindings */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        userId: string;
+                        teamIds: string[];
+                    };
+                };
+            };
+            400: components["responses"]["Problem-2"];
+            403: components["responses"]["Problem-2"];
+            404: components["responses"]["Problem-2"];
+            409: components["responses"]["Problem-2"];
         };
     };
     listUserSessions: {
@@ -5843,8 +6890,8 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["Problem"];
-            403: components["responses"]["Problem"];
+            401: components["responses"]["Problem-2"];
+            403: components["responses"]["Problem-2"];
         };
     };
     revokeUserSession: {
@@ -5865,9 +6912,9 @@ export interface operations {
                 };
                 content?: never;
             };
-            401: components["responses"]["Problem"];
-            403: components["responses"]["Problem"];
-            404: components["responses"]["Problem"];
+            401: components["responses"]["Problem-2"];
+            403: components["responses"]["Problem-2"];
+            404: components["responses"]["Problem-2"];
         };
     };
     listAgents: {
@@ -5893,8 +6940,8 @@ export interface operations {
                     "application/json": components["schemas"]["AgentDirectoryPage"];
                 };
             };
-            401: components["responses"]["Problem"];
-            403: components["responses"]["Problem"];
+            401: components["responses"]["Problem-2"];
+            403: components["responses"]["Problem-2"];
         };
     };
     createAgent: {
@@ -5919,10 +6966,10 @@ export interface operations {
                     "application/json": components["schemas"]["AgentResponse"];
                 };
             };
-            400: components["responses"]["Problem"];
-            401: components["responses"]["Problem"];
-            403: components["responses"]["Problem"];
-            409: components["responses"]["Problem"];
+            400: components["responses"]["Problem-2"];
+            401: components["responses"]["Problem-2"];
+            403: components["responses"]["Problem-2"];
+            409: components["responses"]["Problem-2"];
         };
     };
     deleteAgent: {
@@ -5943,10 +6990,10 @@ export interface operations {
                 };
                 content?: never;
             };
-            401: components["responses"]["Problem"];
-            403: components["responses"]["Problem"];
-            404: components["responses"]["Problem"];
-            409: components["responses"]["Problem"];
+            401: components["responses"]["Problem-2"];
+            403: components["responses"]["Problem-2"];
+            404: components["responses"]["Problem-2"];
+            409: components["responses"]["Problem-2"];
         };
     };
     updateAgentProfile: {
@@ -5973,10 +7020,36 @@ export interface operations {
                     "application/json": components["schemas"]["UpdateAgentProfileResponse"];
                 };
             };
-            400: components["responses"]["Problem"];
-            401: components["responses"]["Problem"];
-            403: components["responses"]["Problem"];
-            404: components["responses"]["Problem"];
+            400: components["responses"]["Problem-2"];
+            401: components["responses"]["Problem-2"];
+            403: components["responses"]["Problem-2"];
+            404: components["responses"]["Problem-2"];
+        };
+    };
+    listIdentityPlugins: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Identity provider plugin catalog */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        plugins: {
+                            [key: string]: unknown;
+                        }[];
+                    };
+                };
+            };
+            401: components["responses"]["Problem-2"];
+            403: components["responses"]["Problem-2"];
         };
     };
     listIdentitySources: {
@@ -6000,8 +7073,8 @@ export interface operations {
                     "application/json": components["schemas"]["IdentitySourcePage"];
                 };
             };
-            401: components["responses"]["Problem"];
-            403: components["responses"]["Problem"];
+            401: components["responses"]["Problem-2"];
+            403: components["responses"]["Problem-2"];
         };
     };
     createIdentitySource: {
@@ -6026,10 +7099,33 @@ export interface operations {
                     "application/json": components["schemas"]["IdentitySource"];
                 };
             };
-            400: components["responses"]["Problem"];
-            401: components["responses"]["Problem"];
-            403: components["responses"]["Problem"];
-            409: components["responses"]["Problem"];
+            400: components["responses"]["Problem-2"];
+            401: components["responses"]["Problem-2"];
+            403: components["responses"]["Problem-2"];
+            409: components["responses"]["Problem-2"];
+        };
+    };
+    deleteIdentitySource: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sourceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Identity source deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Problem-2"];
+            403: components["responses"]["Problem-2"];
+            404: components["responses"]["Problem-2"];
         };
     };
     updateIdentitySource: {
@@ -6056,10 +7152,10 @@ export interface operations {
                     "application/json": components["schemas"]["IdentitySource"];
                 };
             };
-            400: components["responses"]["Problem"];
-            401: components["responses"]["Problem"];
-            403: components["responses"]["Problem"];
-            404: components["responses"]["Problem"];
+            400: components["responses"]["Problem-2"];
+            401: components["responses"]["Problem-2"];
+            403: components["responses"]["Problem-2"];
+            404: components["responses"]["Problem-2"];
         };
     };
     putIdentitySourceSecret: {
@@ -6084,11 +7180,44 @@ export interface operations {
                 };
                 content?: never;
             };
-            400: components["responses"]["Problem"];
-            401: components["responses"]["Problem"];
-            403: components["responses"]["Problem"];
-            404: components["responses"]["Problem"];
-            503: components["responses"]["Problem"];
+            400: components["responses"]["Problem-2"];
+            401: components["responses"]["Problem-2"];
+            403: components["responses"]["Problem-2"];
+            404: components["responses"]["Problem-2"];
+            503: components["responses"]["Problem-2"];
+        };
+    };
+    testIdentitySource: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sourceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Connectivity test result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ok: boolean;
+                        latencyMs: number;
+                        summary: string;
+                        details?: {
+                            [key: string]: unknown;
+                        };
+                        error?: string;
+                    };
+                };
+            };
+            401: components["responses"]["Problem-2"];
+            403: components["responses"]["Problem-2"];
+            404: components["responses"]["Problem-2"];
         };
     };
     syncIdentitySource: {
@@ -6115,12 +7244,107 @@ export interface operations {
                     "application/json": components["schemas"]["SyncIdentitySourceResponse"];
                 };
             };
-            400: components["responses"]["Problem"];
-            401: components["responses"]["Problem"];
-            403: components["responses"]["Problem"];
-            404: components["responses"]["Problem"];
-            502: components["responses"]["Problem"];
-            503: components["responses"]["Problem"];
+            400: components["responses"]["Problem-2"];
+            401: components["responses"]["Problem-2"];
+            403: components["responses"]["Problem-2"];
+            404: components["responses"]["Problem-2"];
+            502: components["responses"]["Problem-2"];
+            503: components["responses"]["Problem-2"];
+        };
+    };
+    listOidcClients: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Registered OIDC clients */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        enabled: boolean;
+                        issuer: string;
+                        clients: {
+                            [key: string]: unknown;
+                        }[];
+                    };
+                };
+            };
+            401: components["responses"]["Problem-2"];
+            403: components["responses"]["Problem-2"];
+        };
+    };
+    createOidcClient: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    clientId?: string;
+                    clientName: string;
+                    redirectUris: string[];
+                    postLogoutRedirectUris?: string[];
+                    /** Format: uri */
+                    backchannelLogoutUri?: string;
+                    scopes?: string[];
+                };
+            };
+        };
+        responses: {
+            /** @description OIDC client created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        client: {
+                            [key: string]: unknown;
+                        };
+                        clientSecret: string;
+                    };
+                };
+            };
+            400: components["responses"]["Problem-2"];
+            401: components["responses"]["Problem-2"];
+            403: components["responses"]["Problem-2"];
+            409: components["responses"]["Problem-2"];
+            503: components["responses"]["Problem-2"];
+        };
+    };
+    deleteOidcClient: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clientId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OIDC client deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Problem-2"];
+            403: components["responses"]["Problem-2"];
+            404: components["responses"]["Problem-2"];
+            409: components["responses"]["Problem-2"];
+            503: components["responses"]["Problem-2"];
         };
     };
     listIdentityMappings: {
@@ -6148,8 +7372,8 @@ export interface operations {
                     "application/json": components["schemas"]["IdentityMappingPage"];
                 };
             };
-            401: components["responses"]["Problem"];
-            403: components["responses"]["Problem"];
+            401: components["responses"]["Problem-2"];
+            403: components["responses"]["Problem-2"];
         };
     };
     upsertIdentityMapping: {
@@ -6176,10 +7400,41 @@ export interface operations {
                     "application/json": components["schemas"]["IdentityMappingResult"];
                 };
             };
-            400: components["responses"]["Problem"];
-            401: components["responses"]["Problem"];
-            403: components["responses"]["Problem"];
-            404: components["responses"]["Problem"];
+            400: components["responses"]["Problem-2"];
+            401: components["responses"]["Problem-2"];
+            403: components["responses"]["Problem-2"];
+            404: components["responses"]["Problem-2"];
+        };
+    };
+    createIdentityMapping: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sourceId: components["parameters"]["SourceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateIdentityMappingRequest"];
+            };
+        };
+        responses: {
+            /** @description User mapping created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IdentityMappingResult"];
+                };
+            };
+            400: components["responses"]["Problem-2"];
+            401: components["responses"]["Problem-2"];
+            403: components["responses"]["Problem-2"];
+            404: components["responses"]["Problem-2"];
+            409: components["responses"]["Problem-2"];
         };
     };
     deleteIdentityMapping: {
@@ -6202,8 +7457,8 @@ export interface operations {
                 };
                 content?: never;
             };
-            401: components["responses"]["Problem"];
-            403: components["responses"]["Problem"];
+            401: components["responses"]["Problem-2"];
+            403: components["responses"]["Problem-2"];
         };
     };
     listDataScopeRules: {
@@ -6227,8 +7482,8 @@ export interface operations {
                     "application/json": components["schemas"]["DataScopeRulePage"];
                 };
             };
-            401: components["responses"]["Problem"];
-            403: components["responses"]["Problem"];
+            401: components["responses"]["Problem-2"];
+            403: components["responses"]["Problem-2"];
         };
     };
     createDataScopeRule: {
@@ -6253,10 +7508,10 @@ export interface operations {
                     "application/json": components["schemas"]["DataScopeRule"];
                 };
             };
-            400: components["responses"]["Problem"];
-            401: components["responses"]["Problem"];
-            403: components["responses"]["Problem"];
-            409: components["responses"]["Problem"];
+            400: components["responses"]["Problem-2"];
+            401: components["responses"]["Problem-2"];
+            403: components["responses"]["Problem-2"];
+            409: components["responses"]["Problem-2"];
         };
     };
     getDataScopeRule: {
@@ -6279,9 +7534,9 @@ export interface operations {
                     "application/json": components["schemas"]["DataScopeRule"];
                 };
             };
-            401: components["responses"]["Problem"];
-            403: components["responses"]["Problem"];
-            404: components["responses"]["Problem"];
+            401: components["responses"]["Problem-2"];
+            403: components["responses"]["Problem-2"];
+            404: components["responses"]["Problem-2"];
         };
     };
     deleteDataScopeRule: {
@@ -6302,8 +7557,8 @@ export interface operations {
                 };
                 content?: never;
             };
-            401: components["responses"]["Problem"];
-            403: components["responses"]["Problem"];
+            401: components["responses"]["Problem-2"];
+            403: components["responses"]["Problem-2"];
         };
     };
     getDataScopeContext: {
@@ -6326,10 +7581,10 @@ export interface operations {
                     "application/json": components["schemas"]["RetrievalContext"];
                 };
             };
-            400: components["responses"]["Problem"];
-            401: components["responses"]["Problem"];
-            403: components["responses"]["Problem"];
-            404: components["responses"]["Problem"];
+            400: components["responses"]["Problem-2"];
+            401: components["responses"]["Problem-2"];
+            403: components["responses"]["Problem-2"];
+            404: components["responses"]["Problem-2"];
         };
     };
     simulateDataScope: {
@@ -6354,10 +7609,10 @@ export interface operations {
                     "application/json": components["schemas"]["DataScopeSimulationResponse"];
                 };
             };
-            400: components["responses"]["Problem"];
-            401: components["responses"]["Problem"];
-            403: components["responses"]["Problem"];
-            404: components["responses"]["Problem"];
+            400: components["responses"]["Problem-2"];
+            401: components["responses"]["Problem-2"];
+            403: components["responses"]["Problem-2"];
+            404: components["responses"]["Problem-2"];
         };
     };
     listSkills: {
@@ -6399,9 +7654,9 @@ export interface operations {
         };
         responses: {
             201: components["responses"]["AdminSkill"];
-            400: components["responses"]["Problem-2"];
-            409: components["responses"]["Problem-2"];
-            410: components["responses"]["Problem-2"];
+            400: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            410: components["responses"]["Problem"];
         };
     };
     getSkill: {
@@ -6416,8 +7671,8 @@ export interface operations {
         requestBody?: never;
         responses: {
             200: components["responses"]["AdminSkill"];
-            400: components["responses"]["Problem-2"];
-            404: components["responses"]["Problem-2"];
+            400: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
         };
     };
     deleteSkill: {
@@ -6441,8 +7696,8 @@ export interface operations {
                 };
                 content?: never;
             };
-            400: components["responses"]["Problem-2"];
-            409: components["responses"]["Problem-2"];
+            400: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
         };
     };
     updateSkill: {
@@ -6461,7 +7716,7 @@ export interface operations {
         };
         responses: {
             200: components["responses"]["AdminSkill"];
-            400: components["responses"]["Problem-2"];
+            400: components["responses"]["Problem"];
         };
     };
     uploadSkillVersion: {
@@ -6494,8 +7749,8 @@ export interface operations {
                     "application/json": components["schemas"]["SkillVersion"];
                 };
             };
-            400: components["responses"]["Problem-2"];
-            409: components["responses"]["Problem-2"];
+            400: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
         };
     };
     publishSkillVersion: {
@@ -6519,8 +7774,8 @@ export interface operations {
                     "application/json": components["schemas"]["SkillVersion"];
                 };
             };
-            400: components["responses"]["Problem-2"];
-            404: components["responses"]["Problem-2"];
+            400: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
         };
     };
     getSkillVersion: {
@@ -6544,8 +7799,8 @@ export interface operations {
                     "application/json": components["schemas"]["SkillVersion"];
                 };
             };
-            400: components["responses"]["Problem-2"];
-            404: components["responses"]["Problem-2"];
+            400: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
         };
     };
     deleteSkillVersion: {
@@ -6567,8 +7822,8 @@ export interface operations {
                 };
                 content?: never;
             };
-            400: components["responses"]["Problem-2"];
-            404: components["responses"]["Problem-2"];
+            400: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
         };
     };
     purgeSkillVersion: {
@@ -6593,10 +7848,10 @@ export interface operations {
                 };
                 content?: never;
             };
-            400: components["responses"]["Problem-2"];
-            404: components["responses"]["Problem-2"];
-            409: components["responses"]["Problem-2"];
-            503: components["responses"]["Problem-2"];
+            400: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
         };
     };
     listSkillInstallations: {
@@ -6621,8 +7876,8 @@ export interface operations {
                     "application/json": components["schemas"]["SkillInstallationPage"];
                 };
             };
-            400: components["responses"]["Problem-2"];
-            404: components["responses"]["Problem-2"];
+            400: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
         };
     };
     listSkillAssignments: {
@@ -6630,6 +7885,8 @@ export interface operations {
             query?: {
                 cursor?: components["parameters"]["Cursor"];
                 limit?: components["parameters"]["Limit-2"];
+                /** @description Return only assignments for this Skill. Keep the same filter when following nextCursor. */
+                skillId?: string;
             };
             header?: never;
             path?: never;
@@ -6654,7 +7911,7 @@ export interface operations {
         };
         responses: {
             201: components["responses"]["Assignment"];
-            400: components["responses"]["Problem-2"];
+            400: components["responses"]["Problem"];
         };
     };
     deleteSkillAssignment: {
@@ -6717,13 +7974,15 @@ export interface operations {
                     };
                 };
             };
-            400: components["responses"]["Problem-2"];
-            404: components["responses"]["Problem-2"];
+            400: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
         };
     };
     listControlEvents: {
         parameters: {
             query?: {
+                /** @description Case-insensitive literal substring in a single event field. Blank input is ignored. */
+                search?: string;
                 /** @description Return the filtered total on the first page. */
                 includeTotal?: boolean;
                 cursor?: components["parameters"]["Cursor"];
@@ -6773,7 +8032,7 @@ export interface operations {
                     "application/json": components["schemas"]["AdminControlEvent"];
                 };
             };
-            400: components["responses"]["Problem-2"];
+            400: components["responses"]["Problem-3"];
         };
     };
     getControlEvent: {
@@ -6796,7 +8055,7 @@ export interface operations {
                     "application/json": components["schemas"]["AdminControlEvent"];
                 };
             };
-            404: components["responses"]["Problem-2"];
+            404: components["responses"]["Problem-3"];
         };
     };
     cancelControlEvent: {
@@ -6819,13 +8078,15 @@ export interface operations {
                     "application/json": components["schemas"]["AdminControlEvent"];
                 };
             };
-            404: components["responses"]["Problem-2"];
-            409: components["responses"]["Problem-2"];
+            404: components["responses"]["Problem-3"];
+            409: components["responses"]["Problem-3"];
         };
     };
     listControlEventDeliveries: {
         parameters: {
             query?: {
+                /** @description Case-insensitive literal substring in a single event field. Blank input is ignored. */
+                search?: string;
                 /** @description Return the filtered total on the first page. */
                 includeTotal?: boolean;
                 cursor?: components["parameters"]["Cursor"];
@@ -6850,7 +8111,7 @@ export interface operations {
                     "application/json": components["schemas"]["DeliveryPage"];
                 };
             };
-            404: components["responses"]["Problem-2"];
+            404: components["responses"]["Problem-3"];
         };
     };
     listLicenses: {
@@ -6886,9 +8147,9 @@ export interface operations {
                     "application/json": components["schemas"]["CurrentLicense"];
                 };
             };
-            401: components["responses"]["Problem-2"];
-            403: components["responses"]["Problem-2"];
-            500: components["responses"]["Problem-2"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            500: components["responses"]["Problem"];
         };
     };
     getLicense: {
@@ -6903,7 +8164,7 @@ export interface operations {
         requestBody?: never;
         responses: {
             200: components["responses"]["License"];
-            404: components["responses"]["Problem-2"];
+            404: components["responses"]["Problem"];
         };
     };
     importLicense: {
@@ -6920,8 +8181,8 @@ export interface operations {
         };
         responses: {
             201: components["responses"]["License"];
-            409: components["responses"]["Problem-2"];
-            422: components["responses"]["Problem-2"];
+            409: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
         };
     };
     revokeLicense: {
@@ -6936,12 +8197,14 @@ export interface operations {
         requestBody?: never;
         responses: {
             200: components["responses"]["LicenseRevocation"];
-            404: components["responses"]["Problem-2"];
+            404: components["responses"]["Problem"];
         };
     };
     searchEvents: {
         parameters: {
             query?: {
+                /** @description Case-insensitive literal substring in a single event field. Blank input is ignored. */
+                search?: string;
                 /** @description Return the filtered total on the first page. */
                 includeTotal?: boolean;
                 cursor?: components["parameters"]["Cursor"];
@@ -6975,6 +8238,8 @@ export interface operations {
     listAuthenticationAudit: {
         parameters: {
             query?: {
+                /** @description Case-insensitive literal substring in a single event field. Blank input is ignored. */
+                search?: string;
                 /** @description Return the filtered total on the first page. */
                 includeTotal?: boolean;
                 cursor?: components["parameters"]["Cursor"];
@@ -7000,8 +8265,8 @@ export interface operations {
                     "application/json": components["schemas"]["AuthenticationAuditPage"];
                 };
             };
-            400: components["responses"]["Problem-2"];
-            403: components["responses"]["Problem-2"];
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
         };
     };
     listAdminAudit: {
@@ -7034,8 +8299,37 @@ export interface operations {
                     "application/json": components["schemas"]["AdminAuditPage"];
                 };
             };
-            400: components["responses"]["Problem-2"];
-            403: components["responses"]["Problem-2"];
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+        };
+    };
+    exportAdminAudit: {
+        parameters: {
+            query?: {
+                type?: "operations" | "authentication";
+                format?: "jsonl" | "csv";
+                from?: string;
+                to?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Exported audit stream */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/x-ndjson": string;
+                    "text/csv": string;
+                };
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
         };
     };
     listCredentials: {
@@ -7089,7 +8383,7 @@ export interface operations {
         requestBody?: never;
         responses: {
             200: components["responses"]["CredentialMetadata"];
-            404: components["responses"]["Problem-2"];
+            404: components["responses"]["Problem"];
         };
     };
     deleteCredential: {
@@ -7110,6 +8404,8 @@ export interface operations {
                 };
                 content?: never;
             };
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
         };
     };
     updateCredential: {
@@ -7177,7 +8473,7 @@ export interface operations {
         };
         responses: {
             201: components["responses"]["CredentialAssignment"];
-            409: components["responses"]["Problem-2"];
+            409: components["responses"]["Problem"];
         };
     };
     deleteCredentialAssignment: {
@@ -7261,11 +8557,11 @@ export interface operations {
         };
         responses: {
             201: components["responses"]["Asset"];
-            400: components["responses"]["Problem-2"];
-            403: components["responses"]["Problem-2"];
-            404: components["responses"]["Problem-2"];
-            409: components["responses"]["Problem-2"];
-            503: components["responses"]["Problem-2"];
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
         };
     };
     listRuntimeAssets: {
@@ -7289,7 +8585,7 @@ export interface operations {
                     "application/json": components["schemas"]["AssetRuntimeList"];
                 };
             };
-            400: components["responses"]["Problem-2"];
+            400: components["responses"]["Problem"];
         };
     };
     getAssetExecutionState: {
@@ -7310,7 +8606,7 @@ export interface operations {
                     "application/json": components["schemas"]["AssetExecutionState"];
                 };
             };
-            500: components["responses"]["Problem-2"];
+            500: components["responses"]["Problem"];
         };
     };
     detectAsset: {
@@ -7325,9 +8621,9 @@ export interface operations {
         requestBody?: never;
         responses: {
             200: components["responses"]["Asset"];
-            400: components["responses"]["Problem-2"];
-            403: components["responses"]["Problem-2"];
-            404: components["responses"]["Problem-2"];
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
         };
     };
     submitPrinterTestPage: {
@@ -7357,10 +8653,10 @@ export interface operations {
                     "application/json": components["schemas"]["AssetPrintJob"];
                 };
             };
-            400: components["responses"]["Problem-2"];
-            403: components["responses"]["Problem-2"];
-            404: components["responses"]["Problem-2"];
-            409: components["responses"]["Problem-2"];
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
         };
     };
     getPrinterTestJob: {
@@ -7384,8 +8680,8 @@ export interface operations {
                     "application/json": components["schemas"]["AssetPrintJob"];
                 };
             };
-            403: components["responses"]["Problem-2"];
-            404: components["responses"]["Problem-2"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
         };
     };
     executeAsset: {
@@ -7412,12 +8708,12 @@ export interface operations {
                     "application/json": components["schemas"]["AssetExecuteResult"];
                 };
             };
-            400: components["responses"]["Problem-2"];
-            403: components["responses"]["Problem-2"];
-            404: components["responses"]["Problem-2"];
-            409: components["responses"]["Problem-2"];
-            502: components["responses"]["Problem-2"];
-            504: components["responses"]["Problem-2"];
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+            504: components["responses"]["Problem"];
         };
     };
     createAssetMCP: {
@@ -7436,11 +8732,11 @@ export interface operations {
         };
         responses: {
             200: components["responses"]["Asset"];
-            400: components["responses"]["Problem-2"];
-            403: components["responses"]["Problem-2"];
-            404: components["responses"]["Problem-2"];
-            409: components["responses"]["Problem-2"];
-            503: components["responses"]["Problem-2"];
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
         };
     };
     getAsset: {
@@ -7455,7 +8751,7 @@ export interface operations {
         requestBody?: never;
         responses: {
             200: components["responses"]["Asset"];
-            404: components["responses"]["Problem-2"];
+            404: components["responses"]["Problem"];
         };
     };
     deleteAsset: {
@@ -7494,8 +8790,8 @@ export interface operations {
         };
         responses: {
             200: components["responses"]["Asset"];
-            400: components["responses"]["Problem-2"];
-            404: components["responses"]["Problem-2"];
+            400: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
         };
     };
     deleteUnlinkedPrinter: {
@@ -7516,9 +8812,9 @@ export interface operations {
                 };
                 content?: never;
             };
-            403: components["responses"]["Problem-2"];
-            404: components["responses"]["Problem-2"];
-            409: components["responses"]["Problem-2"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
         };
     };
     listAssetBindings: {
@@ -7562,9 +8858,9 @@ export interface operations {
         };
         responses: {
             201: components["responses"]["AssetBinding"];
-            400: components["responses"]["Problem-2"];
-            404: components["responses"]["Problem-2"];
-            409: components["responses"]["Problem-2"];
+            400: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
         };
     };
     deleteAssetBinding: {
@@ -7586,7 +8882,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            404: components["responses"]["Problem-2"];
+            404: components["responses"]["Problem"];
         };
     };
     listModels: {
@@ -7640,7 +8936,7 @@ export interface operations {
         requestBody?: never;
         responses: {
             200: components["responses"]["AdminModel"];
-            404: components["responses"]["Problem-2"];
+            404: components["responses"]["Problem"];
         };
     };
     deleteModel: {
@@ -7681,6 +8977,21 @@ export interface operations {
             200: components["responses"]["AdminModel"];
         };
     };
+    probeModel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                modelId: components["parameters"]["ModelId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["AdminModel"];
+            404: components["responses"]["Problem"];
+        };
+    };
     getModelPricing: {
         parameters: {
             query?: never;
@@ -7701,9 +9012,9 @@ export interface operations {
                     "application/json": components["schemas"]["ModelPricing"];
                 };
             };
-            401: components["responses"]["Problem-2"];
-            403: components["responses"]["Problem-2"];
-            404: components["responses"]["Problem-2"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
         };
     };
     putModelPricing: {
@@ -7730,11 +9041,11 @@ export interface operations {
                     "application/json": components["schemas"]["ModelPricing"];
                 };
             };
-            400: components["responses"]["Problem-2"];
-            401: components["responses"]["Problem-2"];
-            403: components["responses"]["Problem-2"];
-            404: components["responses"]["Problem-2"];
-            409: components["responses"]["Problem-2"];
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
         };
     };
     listModelAssignments: {
@@ -7810,12 +9121,12 @@ export interface operations {
                     "application/json": components["schemas"]["GatewayModelToken"];
                 };
             };
-            400: components["responses"]["Problem"];
-            401: components["responses"]["Problem"];
-            403: components["responses"]["Problem"];
-            404: components["responses"]["Problem"];
-            422: components["responses"]["Problem"];
-            503: components["responses"]["Problem"];
+            400: components["responses"]["Problem-2"];
+            401: components["responses"]["Problem-2"];
+            403: components["responses"]["Problem-2"];
+            404: components["responses"]["Problem-2"];
+            422: components["responses"]["Problem-2"];
+            503: components["responses"]["Problem-2"];
         };
     };
     getGatewayCapabilities: {
@@ -7836,13 +9147,13 @@ export interface operations {
                     "application/json": components["schemas"]["GatewayCapabilities"];
                 };
             };
-            400: components["responses"]["Problem"];
-            401: components["responses"]["Problem"];
-            403: components["responses"]["Problem"];
-            404: components["responses"]["Problem"];
-            409: components["responses"]["Problem"];
-            422: components["responses"]["Problem"];
-            503: components["responses"]["Problem"];
+            400: components["responses"]["Problem-2"];
+            401: components["responses"]["Problem-2"];
+            403: components["responses"]["Problem-2"];
+            404: components["responses"]["Problem-2"];
+            409: components["responses"]["Problem-2"];
+            422: components["responses"]["Problem-2"];
+            503: components["responses"]["Problem-2"];
         };
     };
     queryGatewayMetrics: {
@@ -7853,7 +9164,7 @@ export interface operations {
                 start: string;
                 end: string;
                 step?: number;
-                metric: "input_tokens" | "output_tokens" | "calls" | "failures" | "first_token_duration" | "service_duration" | "p95_first_token_duration" | "p99_first_token_duration" | "p95_service_duration" | "p99_service_duration" | "mean_tpot" | "estimated_cost" | "downstream_qps" | "upstream_qps" | "downstream_success_rate" | "upstream_success_rate" | "auth_requests";
+                metric: "input_tokens" | "output_tokens" | "calls" | "failures" | "first_token_duration" | "service_duration" | "p95_first_token_duration" | "p99_first_token_duration" | "p95_service_duration" | "p99_service_duration" | "mean_tpot" | "estimated_cost" | "downstream_qps" | "upstream_qps" | "downstream_success_rate" | "upstream_success_rate" | "auth_requests" | "outlier_ejections" | "fallback_calls" | "model_health_unhealthy";
                 groupBy?: "none" | "model" | "route" | "user" | "team" | "role";
                 modelId?: string;
                 userId?: string;
@@ -7875,13 +9186,13 @@ export interface operations {
                     "application/json": components["schemas"]["GatewayMetricResult"];
                 };
             };
-            400: components["responses"]["Problem"];
-            401: components["responses"]["Problem"];
-            403: components["responses"]["Problem"];
-            404: components["responses"]["Problem"];
-            409: components["responses"]["Problem"];
-            422: components["responses"]["Problem"];
-            503: components["responses"]["Problem"];
+            400: components["responses"]["Problem-2"];
+            401: components["responses"]["Problem-2"];
+            403: components["responses"]["Problem-2"];
+            404: components["responses"]["Problem-2"];
+            409: components["responses"]["Problem-2"];
+            422: components["responses"]["Problem-2"];
+            503: components["responses"]["Problem-2"];
         };
     };
     getGatewayMonitoringHealth: {
@@ -7902,13 +9213,13 @@ export interface operations {
                     "application/json": components["schemas"]["GatewayHealth"];
                 };
             };
-            400: components["responses"]["Problem"];
-            401: components["responses"]["Problem"];
-            403: components["responses"]["Problem"];
-            404: components["responses"]["Problem"];
-            409: components["responses"]["Problem"];
-            422: components["responses"]["Problem"];
-            503: components["responses"]["Problem"];
+            400: components["responses"]["Problem-2"];
+            401: components["responses"]["Problem-2"];
+            403: components["responses"]["Problem-2"];
+            404: components["responses"]["Problem-2"];
+            409: components["responses"]["Problem-2"];
+            422: components["responses"]["Problem-2"];
+            503: components["responses"]["Problem-2"];
         };
     };
     searchGatewayRequests: {
@@ -7939,13 +9250,13 @@ export interface operations {
                     "application/json": components["schemas"]["GatewayNativeResult"];
                 };
             };
-            400: components["responses"]["Problem"];
-            401: components["responses"]["Problem"];
-            403: components["responses"]["Problem"];
-            404: components["responses"]["Problem"];
-            409: components["responses"]["Problem"];
-            422: components["responses"]["Problem"];
-            503: components["responses"]["Problem"];
+            400: components["responses"]["Problem-2"];
+            401: components["responses"]["Problem-2"];
+            403: components["responses"]["Problem-2"];
+            404: components["responses"]["Problem-2"];
+            409: components["responses"]["Problem-2"];
+            422: components["responses"]["Problem-2"];
+            503: components["responses"]["Problem-2"];
         };
     };
     getGatewayRequest: {
@@ -7978,13 +9289,13 @@ export interface operations {
                     "application/json": components["schemas"]["GatewayNativeResult"];
                 };
             };
-            400: components["responses"]["Problem"];
-            401: components["responses"]["Problem"];
-            403: components["responses"]["Problem"];
-            404: components["responses"]["Problem"];
-            409: components["responses"]["Problem"];
-            422: components["responses"]["Problem"];
-            503: components["responses"]["Problem"];
+            400: components["responses"]["Problem-2"];
+            401: components["responses"]["Problem-2"];
+            403: components["responses"]["Problem-2"];
+            404: components["responses"]["Problem-2"];
+            409: components["responses"]["Problem-2"];
+            422: components["responses"]["Problem-2"];
+            503: components["responses"]["Problem-2"];
         };
     };
     listGatewayLimits: {
@@ -8005,13 +9316,13 @@ export interface operations {
                     "application/json": components["schemas"]["GatewayLimitPage"];
                 };
             };
-            400: components["responses"]["Problem"];
-            401: components["responses"]["Problem"];
-            403: components["responses"]["Problem"];
-            404: components["responses"]["Problem"];
-            409: components["responses"]["Problem"];
-            422: components["responses"]["Problem"];
-            503: components["responses"]["Problem"];
+            400: components["responses"]["Problem-2"];
+            401: components["responses"]["Problem-2"];
+            403: components["responses"]["Problem-2"];
+            404: components["responses"]["Problem-2"];
+            409: components["responses"]["Problem-2"];
+            422: components["responses"]["Problem-2"];
+            503: components["responses"]["Problem-2"];
         };
     };
     getGatewayLimit: {
@@ -8034,13 +9345,13 @@ export interface operations {
                     "application/json": components["schemas"]["GatewayLimit"];
                 };
             };
-            400: components["responses"]["Problem"];
-            401: components["responses"]["Problem"];
-            403: components["responses"]["Problem"];
-            404: components["responses"]["Problem"];
-            409: components["responses"]["Problem"];
-            422: components["responses"]["Problem"];
-            503: components["responses"]["Problem"];
+            400: components["responses"]["Problem-2"];
+            401: components["responses"]["Problem-2"];
+            403: components["responses"]["Problem-2"];
+            404: components["responses"]["Problem-2"];
+            409: components["responses"]["Problem-2"];
+            422: components["responses"]["Problem-2"];
+            503: components["responses"]["Problem-2"];
         };
     };
     putGatewayLimit: {
@@ -8067,13 +9378,13 @@ export interface operations {
                     "application/json": components["schemas"]["GatewayLimit"];
                 };
             };
-            400: components["responses"]["Problem"];
-            401: components["responses"]["Problem"];
-            403: components["responses"]["Problem"];
-            404: components["responses"]["Problem"];
-            409: components["responses"]["Problem"];
-            422: components["responses"]["Problem"];
-            503: components["responses"]["Problem"];
+            400: components["responses"]["Problem-2"];
+            401: components["responses"]["Problem-2"];
+            403: components["responses"]["Problem-2"];
+            404: components["responses"]["Problem-2"];
+            409: components["responses"]["Problem-2"];
+            422: components["responses"]["Problem-2"];
+            503: components["responses"]["Problem-2"];
         };
     };
     deleteGatewayLimit: {
@@ -8096,13 +9407,13 @@ export interface operations {
                 };
                 content?: never;
             };
-            400: components["responses"]["Problem"];
-            401: components["responses"]["Problem"];
-            403: components["responses"]["Problem"];
-            404: components["responses"]["Problem"];
-            409: components["responses"]["Problem"];
-            422: components["responses"]["Problem"];
-            503: components["responses"]["Problem"];
+            400: components["responses"]["Problem-2"];
+            401: components["responses"]["Problem-2"];
+            403: components["responses"]["Problem-2"];
+            404: components["responses"]["Problem-2"];
+            409: components["responses"]["Problem-2"];
+            422: components["responses"]["Problem-2"];
+            503: components["responses"]["Problem-2"];
         };
     };
     publishGatewayLimits: {
@@ -8123,13 +9434,13 @@ export interface operations {
                     "application/json": components["schemas"]["GatewayLimitPublication"];
                 };
             };
-            400: components["responses"]["Problem"];
-            401: components["responses"]["Problem"];
-            403: components["responses"]["Problem"];
-            404: components["responses"]["Problem"];
-            409: components["responses"]["Problem"];
-            422: components["responses"]["Problem"];
-            503: components["responses"]["Problem"];
+            400: components["responses"]["Problem-2"];
+            401: components["responses"]["Problem-2"];
+            403: components["responses"]["Problem-2"];
+            404: components["responses"]["Problem-2"];
+            409: components["responses"]["Problem-2"];
+            422: components["responses"]["Problem-2"];
+            503: components["responses"]["Problem-2"];
         };
     };
     getGatewayLimitsStatus: {
@@ -8150,13 +9461,13 @@ export interface operations {
                     "application/json": components["schemas"]["GatewayLimitStatus"];
                 };
             };
-            400: components["responses"]["Problem"];
-            401: components["responses"]["Problem"];
-            403: components["responses"]["Problem"];
-            404: components["responses"]["Problem"];
-            409: components["responses"]["Problem"];
-            422: components["responses"]["Problem"];
-            503: components["responses"]["Problem"];
+            400: components["responses"]["Problem-2"];
+            401: components["responses"]["Problem-2"];
+            403: components["responses"]["Problem-2"];
+            404: components["responses"]["Problem-2"];
+            409: components["responses"]["Problem-2"];
+            422: components["responses"]["Problem-2"];
+            503: components["responses"]["Problem-2"];
         };
     };
     getGatewaySecurityPolicy: {
@@ -8177,9 +9488,9 @@ export interface operations {
                     "application/json": components["schemas"]["GatewaySecurityPolicy"];
                 };
             };
-            401: components["responses"]["Problem"];
-            403: components["responses"]["Problem"];
-            503: components["responses"]["Problem"];
+            401: components["responses"]["Problem-2"];
+            403: components["responses"]["Problem-2"];
+            503: components["responses"]["Problem-2"];
         };
     };
     putGatewaySecurityPolicy: {
@@ -8204,12 +9515,12 @@ export interface operations {
                     "application/json": components["schemas"]["GatewaySecurityPolicy"];
                 };
             };
-            400: components["responses"]["Problem"];
-            401: components["responses"]["Problem"];
-            403: components["responses"]["Problem"];
-            404: components["responses"]["Problem"];
-            409: components["responses"]["Problem"];
-            503: components["responses"]["Problem"];
+            400: components["responses"]["Problem-2"];
+            401: components["responses"]["Problem-2"];
+            403: components["responses"]["Problem-2"];
+            404: components["responses"]["Problem-2"];
+            409: components["responses"]["Problem-2"];
+            503: components["responses"]["Problem-2"];
         };
     };
     publishGatewaySecurityPolicy: {
@@ -8230,9 +9541,9 @@ export interface operations {
                     "application/json": components["schemas"]["GatewaySecurityPublication"];
                 };
             };
-            401: components["responses"]["Problem"];
-            403: components["responses"]["Problem"];
-            503: components["responses"]["Problem"];
+            401: components["responses"]["Problem-2"];
+            403: components["responses"]["Problem-2"];
+            503: components["responses"]["Problem-2"];
         };
     };
     getGatewaySecurityStatus: {
@@ -8253,9 +9564,9 @@ export interface operations {
                     "application/json": components["schemas"]["GatewaySecurityStatus"];
                 };
             };
-            401: components["responses"]["Problem"];
-            403: components["responses"]["Problem"];
-            503: components["responses"]["Problem"];
+            401: components["responses"]["Problem-2"];
+            403: components["responses"]["Problem-2"];
+            503: components["responses"]["Problem-2"];
         };
     };
     getGatewayQuota: {
@@ -8278,13 +9589,13 @@ export interface operations {
                     "application/json": components["schemas"]["GatewayQuota"];
                 };
             };
-            400: components["responses"]["Problem"];
-            401: components["responses"]["Problem"];
-            403: components["responses"]["Problem"];
-            404: components["responses"]["Problem"];
-            409: components["responses"]["Problem"];
-            422: components["responses"]["Problem"];
-            503: components["responses"]["Problem"];
+            400: components["responses"]["Problem-2"];
+            401: components["responses"]["Problem-2"];
+            403: components["responses"]["Problem-2"];
+            404: components["responses"]["Problem-2"];
+            409: components["responses"]["Problem-2"];
+            422: components["responses"]["Problem-2"];
+            503: components["responses"]["Problem-2"];
         };
     };
     refreshGatewayQuota: {
@@ -8311,13 +9622,13 @@ export interface operations {
                     "application/json": components["schemas"]["GatewayQuota"];
                 };
             };
-            400: components["responses"]["Problem"];
-            401: components["responses"]["Problem"];
-            403: components["responses"]["Problem"];
-            404: components["responses"]["Problem"];
-            409: components["responses"]["Problem"];
-            422: components["responses"]["Problem"];
-            503: components["responses"]["Problem"];
+            400: components["responses"]["Problem-2"];
+            401: components["responses"]["Problem-2"];
+            403: components["responses"]["Problem-2"];
+            404: components["responses"]["Problem-2"];
+            409: components["responses"]["Problem-2"];
+            422: components["responses"]["Problem-2"];
+            503: components["responses"]["Problem-2"];
         };
     };
     changeGatewayQuota: {
@@ -8344,13 +9655,13 @@ export interface operations {
                     "application/json": components["schemas"]["GatewayQuota"];
                 };
             };
-            400: components["responses"]["Problem"];
-            401: components["responses"]["Problem"];
-            403: components["responses"]["Problem"];
-            404: components["responses"]["Problem"];
-            409: components["responses"]["Problem"];
-            422: components["responses"]["Problem"];
-            503: components["responses"]["Problem"];
+            400: components["responses"]["Problem-2"];
+            401: components["responses"]["Problem-2"];
+            403: components["responses"]["Problem-2"];
+            404: components["responses"]["Problem-2"];
+            409: components["responses"]["Problem-2"];
+            422: components["responses"]["Problem-2"];
+            503: components["responses"]["Problem-2"];
         };
     };
     createGatewayTestAccess: {
@@ -8373,13 +9684,178 @@ export interface operations {
                     "application/json": components["schemas"]["GatewayTestAccess"];
                 };
             };
-            400: components["responses"]["Problem"];
-            401: components["responses"]["Problem"];
-            403: components["responses"]["Problem"];
-            404: components["responses"]["Problem"];
-            409: components["responses"]["Problem"];
-            422: components["responses"]["Problem"];
-            503: components["responses"]["Problem"];
+            400: components["responses"]["Problem-2"];
+            401: components["responses"]["Problem-2"];
+            403: components["responses"]["Problem-2"];
+            404: components["responses"]["Problem-2"];
+            409: components["responses"]["Problem-2"];
+            422: components["responses"]["Problem-2"];
+            503: components["responses"]["Problem-2"];
+        };
+    };
+    listModelCapabilitySlots: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Capability slots page */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelCapabilitySlotList"];
+                };
+            };
+            401: components["responses"]["Problem-2"];
+            403: components["responses"]["Problem-2"];
+        };
+    };
+    putModelCapabilitySlot: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slotName: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": Record<string, never>;
+            };
+        };
+        responses: {
+            /** @description Updated capability slot */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelCapabilitySlot"];
+                };
+            };
+            400: components["responses"]["Problem-2"];
+            401: components["responses"]["Problem-2"];
+            403: components["responses"]["Problem-2"];
+            409: components["responses"]["Problem-2"];
+            422: components["responses"]["Problem-2"];
+        };
+    };
+    deleteModelCapabilitySlot: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slotName: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Slot deleted */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        deleted: string;
+                    };
+                };
+            };
+            401: components["responses"]["Problem-2"];
+            403: components["responses"]["Problem-2"];
+            404: components["responses"]["Problem-2"];
+            409: components["responses"]["Problem-2"];
+        };
+    };
+    performModelSlotTargetAction: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slotName: string;
+                modelId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SlotTargetActionRequest"];
+            };
+        };
+        responses: {
+            /** @description Updated capability slot and optional publication summary */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SlotTargetActionResponse"];
+                };
+            };
+            400: components["responses"]["Problem-2"];
+            401: components["responses"]["Problem-2"];
+            403: components["responses"]["Problem-2"];
+            404: components["responses"]["Problem-2"];
+            409: components["responses"]["Problem-2"];
+            503: components["responses"]["Problem-2"];
+        };
+    };
+    getModelConsumerBindings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Consumer bindings configuration */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+            401: components["responses"]["Problem-2"];
+            403: components["responses"]["Problem-2"];
+        };
+    };
+    putModelConsumerBindings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": Record<string, never>;
+            };
+        };
+        responses: {
+            /** @description Updated consumer bindings */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+            400: components["responses"]["Problem-2"];
+            401: components["responses"]["Problem-2"];
+            403: components["responses"]["Problem-2"];
+            409: components["responses"]["Problem-2"];
+            422: components["responses"]["Problem-2"];
         };
     };
     getDataPlaneDesiredState: {
@@ -8400,7 +9876,7 @@ export interface operations {
                     "application/json": components["schemas"]["DataPlaneDesiredState"];
                 };
             };
-            503: components["responses"]["Problem-2"];
+            503: components["responses"]["Problem-3"];
         };
     };
     putDataPlaneDesiredState: {
@@ -8425,9 +9901,9 @@ export interface operations {
                     "application/json": components["schemas"]["DataPlaneDesiredState"];
                 };
             };
-            400: components["responses"]["Problem-2"];
-            409: components["responses"]["Problem-2"];
-            503: components["responses"]["Problem-2"];
+            400: components["responses"]["Problem-3"];
+            409: components["responses"]["Problem-3"];
+            503: components["responses"]["Problem-3"];
         };
     };
     publishDataPlaneRoutes: {
@@ -8452,9 +9928,9 @@ export interface operations {
                     "application/json": components["schemas"]["DataPlaneDesiredState"];
                 };
             };
-            400: components["responses"]["Problem-2"];
-            409: components["responses"]["Problem-2"];
-            503: components["responses"]["Problem-2"];
+            400: components["responses"]["Problem-3"];
+            409: components["responses"]["Problem-3"];
+            503: components["responses"]["Problem-3"];
         };
     };
     createDataPlanePublication: {
@@ -8491,18 +9967,18 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/problem+json": components["schemas"]["Problem-2"];
+                    "application/problem+json": components["schemas"]["Problem-3"];
                 };
             };
-            401: components["responses"]["Problem-2"];
-            403: components["responses"]["Problem-2"];
+            401: components["responses"]["Problem-3"];
+            403: components["responses"]["Problem-3"];
             /** @description IDEMPOTENCY_KEY_CONFLICT; the key is already bound to a different normalized request. */
             409: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/problem+json": components["schemas"]["Problem-2"];
+                    "application/problem+json": components["schemas"]["Problem-3"];
                 };
             };
             /** @description INVALID_DATA_PLANE_STATE; invalid revision or catalog-derived snapshot. No operation or outbox intent is committed. */
@@ -8511,10 +9987,10 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/problem+json": components["schemas"]["Problem-2"];
+                    "application/problem+json": components["schemas"]["Problem-3"];
                 };
             };
-            503: components["responses"]["Problem-2"];
+            503: components["responses"]["Problem-3"];
         };
     };
     getDataPlanePublication: {
@@ -8538,10 +10014,10 @@ export interface operations {
                     "application/json": components["schemas"]["DataPlanePublication"];
                 };
             };
-            401: components["responses"]["Problem-2"];
-            403: components["responses"]["Problem-2"];
-            404: components["responses"]["Problem-2"];
-            503: components["responses"]["Problem-2"];
+            401: components["responses"]["Problem-3"];
+            403: components["responses"]["Problem-3"];
+            404: components["responses"]["Problem-3"];
+            503: components["responses"]["Problem-3"];
         };
     };
     replayDataPlanePublication: {
@@ -8572,12 +10048,12 @@ export interface operations {
                     "application/json": components["schemas"]["DataPlanePublication"];
                 };
             };
-            400: components["responses"]["Problem-2"];
-            401: components["responses"]["Problem-2"];
-            403: components["responses"]["Problem-2"];
-            404: components["responses"]["Problem-2"];
-            409: components["responses"]["Problem-2"];
-            503: components["responses"]["Problem-2"];
+            400: components["responses"]["Problem-3"];
+            401: components["responses"]["Problem-3"];
+            403: components["responses"]["Problem-3"];
+            404: components["responses"]["Problem-3"];
+            409: components["responses"]["Problem-3"];
+            503: components["responses"]["Problem-3"];
         };
     };
     getDataPlaneStatus: {
@@ -8598,7 +10074,7 @@ export interface operations {
                     "application/json": components["schemas"]["DataPlaneStatus"];
                 };
             };
-            503: components["responses"]["Problem-2"];
+            503: components["responses"]["Problem-3"];
         };
     };
     getDeploymentSettings: {
@@ -8619,7 +10095,7 @@ export interface operations {
                     "application/json": components["schemas"]["DeploymentSettings"];
                 };
             };
-            403: components["responses"]["Problem-2"];
+            403: components["responses"]["Problem"];
         };
     };
     updateDeploymentSettings: {
@@ -8644,9 +10120,258 @@ export interface operations {
                     "application/json": components["schemas"]["DeploymentSettings"];
                 };
             };
-            400: components["responses"]["Problem-2"];
-            403: components["responses"]["Problem-2"];
-            422: components["responses"]["Problem-2"];
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+        };
+    };
+    getAdminBranding: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Full administrative branding view */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminBrandingResponse"];
+                };
+            };
+            403: components["responses"]["Problem"];
+        };
+    };
+    resetAdminBranding: {
+        parameters: {
+            query?: {
+                includeAssets?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Administrative branding view after reset */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminBrandingResponse"];
+                };
+            };
+            403: components["responses"]["Problem"];
+        };
+    };
+    updateAdminBranding: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdminBrandingConfig"];
+            };
+        };
+        responses: {
+            /** @description Updated administrative branding view */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminBrandingResponse"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+        };
+    };
+    uploadAdminBrandingAsset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slot: components["parameters"]["BrandingAssetSlot"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "image/png": string;
+                "image/webp": string;
+                "image/svg+xml": string;
+                "image/x-icon": string;
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Stored branding asset metadata */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BrandingAssetInfo"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            413: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+        };
+    };
+    deleteAdminBrandingAsset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slot: components["parameters"]["BrandingAssetSlot"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Administrative branding view after asset removal */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminBrandingResponse"];
+                };
+            };
+            403: components["responses"]["Problem"];
+        };
+    };
+    getMaintenanceOverview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Maintenance overview */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MaintenanceOverview"];
+                };
+            };
+            403: components["responses"]["Problem"];
+        };
+    };
+    getMaintenancePolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Effective retention policy */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RetentionPolicyEnvelope"];
+                };
+            };
+            403: components["responses"]["Problem"];
+        };
+    };
+    updateMaintenancePolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RetentionPolicyUpdate"];
+            };
+        };
+        responses: {
+            /** @description Updated retention policy */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RetentionPolicyEnvelope"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+        };
+    };
+    listMaintenanceRuns: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Retention cleanup run history */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RetentionRunList"];
+                };
+            };
+            403: components["responses"]["Problem"];
+        };
+    };
+    triggerMaintenanceCleanup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["RetentionCleanupRequest"];
+            };
+        };
+        responses: {
+            /** @description Dry-run estimate or completed manual retention run */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RetentionRun"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
         };
     };
     getComputeTierCatalog: {
@@ -8667,7 +10392,7 @@ export interface operations {
                     "application/json": components["schemas"]["ComputeTierCatalog"];
                 };
             };
-            403: components["responses"]["Problem-2"];
+            403: components["responses"]["Problem"];
         };
     };
     listComputeAssignments: {
@@ -8688,7 +10413,7 @@ export interface operations {
                     "application/json": components["schemas"]["ComputeAssignmentList"];
                 };
             };
-            403: components["responses"]["Problem-2"];
+            403: components["responses"]["Problem"];
         };
     };
     updateComputeAssignment: {
@@ -8715,10 +10440,10 @@ export interface operations {
                     "application/json": components["schemas"]["ComputeAssignment"];
                 };
             };
-            400: components["responses"]["Problem-2"];
-            403: components["responses"]["Problem-2"];
-            404: components["responses"]["Problem-2"];
-            422: components["responses"]["Problem-2"];
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
         };
     };
     getJwtVerifierConfiguration: {
@@ -8745,7 +10470,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/problem+json": components["schemas"]["Problem-2"];
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };

@@ -34,8 +34,12 @@ import type {
   DataPlanePublicationRequest,
   DataPlanePublication,
   DataPlaneStatus,
+  AdminBrandingConfig,
+  AdminBrandingResponse,
+  BrandingAssetSlot,
   DeploymentSettings,
   DeploymentSettingsUpdate,
+  EffectiveBranding,
   JsonObject,
   License,
   LicenseImportRequest,
@@ -211,6 +215,34 @@ export class AepClient extends AepConnectorClient {
       method: HttpMethod.Put,
       path: '/aep/v1/admin/deployment/settings',
       body: asJson(input),
+    });
+  }
+
+  getPublicBranding(): Promise<EffectiveBranding> {
+    return this.send({method: HttpMethod.Get, path: '/aep/v1/public/branding'}, false);
+  }
+
+  getAdminBranding(): Promise<AdminBrandingResponse> {
+    return this.send({method: HttpMethod.Get, path: '/aep/v1/admin/branding'});
+  }
+
+  updateAdminBranding(input: AdminBrandingConfig): Promise<AdminBrandingResponse> {
+    return this.send({
+      method: HttpMethod.Patch,
+      path: '/aep/v1/admin/branding',
+      body: asJson(input),
+    });
+  }
+
+  resetAdminBranding(options: {includeAssets?: boolean} = {}): Promise<AdminBrandingResponse> {
+    const suffix = options.includeAssets ? '?includeAssets=true' : '';
+    return this.send({method: HttpMethod.Delete, path: `/aep/v1/admin/branding${suffix}`});
+  }
+
+  deleteAdminBrandingAsset(slot: BrandingAssetSlot): Promise<AdminBrandingResponse> {
+    return this.send({
+      method: HttpMethod.Delete,
+      path: `/aep/v1/admin/branding/assets/${segment(slot)}`,
     });
   }
 

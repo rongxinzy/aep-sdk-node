@@ -271,6 +271,17 @@ export type ComputeTierCatalog = components['schemas']['ComputeTierCatalog'];
 export type ComputeAssignment = components['schemas']['ComputeAssignment'];
 export type ComputeAssignmentList = components['schemas']['ComputeAssignmentList'];
 export type ComputeAssignmentUpdate = components['schemas']['ComputeAssignmentUpdate'];
+export type BrandingTier = components['schemas']['BrandingTier'];
+export type BrandingAssetSlot = components['schemas']['BrandingAssetSlot'];
+export type BrandingLocalizedText = components['schemas']['BrandingLocalizedText'];
+export type BrandingAssetInfo = components['schemas']['BrandingAssetInfo'];
+export type BrandingAssetsMap = components['schemas']['BrandingAssetsMap'];
+export type BrandingVendorAttribution = components['schemas']['BrandingVendorAttribution'];
+export type BrandingExtensions = components['schemas']['BrandingExtensions'];
+export type EffectiveBranding = components['schemas']['EffectiveBranding'];
+export type BrandingLicenseCapability = components['schemas']['BrandingLicenseCapability'];
+export type AdminBrandingConfig = components['schemas']['AdminBrandingConfig'];
+export type AdminBrandingResponse = components['schemas']['AdminBrandingResponse'];
 export type ClientIdentity = components['schemas']['ClientIdentity'];
 
 export interface ModelConnection extends ModelGatewayMetadata {

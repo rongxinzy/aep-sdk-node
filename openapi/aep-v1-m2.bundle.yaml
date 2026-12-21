@@ -56,6 +56,61 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ServiceMetadata'
+  /aep/v1/public/branding:
+    get:
+      tags:
+        - Service
+      security: []
+      operationId: getPublicBranding
+      description: Returns the license-clamped effective branding metadata for login screens, BFF HTML injection, and portal surfaces without requiring authentication. Supports ETag / If-None-Match conditional requests.
+      responses:
+        '200':
+          description: Effective deployment branding
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EffectiveBranding'
+        '304':
+          description: Branding unchanged for the supplied ETag
+  /aep/v1/public/branding/assets/{slot}:
+    parameters:
+      - $ref: '#/components/parameters/BrandingAssetSlot'
+    get:
+      tags:
+        - Service
+      security: []
+      operationId: getPublicBrandingAsset
+      description: Serves a sanitized branding visual asset (SVG/PNG/WebP/ICO) for the deployment without requiring authentication. Returns 404 when no asset is active or branding customization is not licensed.
+      parameters:
+        - name: v
+          in: query
+          description: Optional SHA-256 content version fingerprint for immutable caching.
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Sanitized visual asset bytes
+          content:
+            image/svg+xml:
+              schema:
+                type: string
+                format: binary
+            image/png:
+              schema:
+                type: string
+                format: binary
+            image/webp:
+              schema:
+                type: string
+                format: binary
+            image/x-icon:
+              schema:
+                type: string
+                format: binary
+        '304':
+          description: Asset unchanged for the supplied ETag
+        '404':
+          $ref: '#/components/responses/Problem'
   /aep/v1/auth/methods:
     get:
       tags:
@@ -77,7 +132,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/AuthenticationMethods'
         '404':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
   /aep/v1/auth/password/login:
     post:
       tags:
@@ -95,11 +150,11 @@ paths:
         '200':
           $ref: '#/components/responses/TokenResponse'
         '400':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '401':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '429':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
   /aep/v1/auth/password/change:
     post:
       tags:
@@ -119,9 +174,9 @@ paths:
               schema:
                 $ref: '#/components/schemas/TokenResponse'
         '400':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '401':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
   /aep/v1/auth/federated/start:
     post:
       tags:
@@ -143,9 +198,9 @@ paths:
               schema:
                 $ref: '#/components/schemas/FederatedLoginStartResponse'
         '400':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '404':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
   /aep/v1/auth/exchange:
     post:
       tags:
@@ -162,9 +217,171 @@ paths:
         '200':
           $ref: '#/components/responses/TokenResponse'
         '400':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '401':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
+  /aep/v1/auth/inbound/{sourceId}/verify:
+    post:
+      tags:
+        - Authentication
+      operationId: verifyInboundSsoToken
+      description: Verifies an IdP-initiated inbound SSO token or ticket (such as an OA menu jump sso_token) via an identity source plugin implementing InboundVerifier, enforcing one-time replay protection and issuing an AEP session or Hydra login completion redirect.
+      security: []
+      parameters:
+        - name: sourceId
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - token
+              properties:
+                token:
+                  type: string
+                  minLength: 1
+                params:
+                  type: object
+                  additionalProperties:
+                    type: string
+                loginChallenge:
+                  type: string
+                deploymentId:
+                  type: string
+                client:
+                  $ref: '#/components/schemas/ClientIdentity'
+      responses:
+        '200':
+          description: Inbound token verified and session issued (or Hydra redirect returned)
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        '400':
+          $ref: '#/components/responses/Problem-2'
+        '401':
+          $ref: '#/components/responses/Problem-2'
+        '403':
+          $ref: '#/components/responses/Problem-2'
+        '404':
+          $ref: '#/components/responses/Problem-2'
+  /aep/v1/auth/sso/login-challenge:
+    get:
+      tags:
+        - Authentication
+      operationId: getOIDCSSOLoginChallenge
+      description: Inspects an Ory Hydra OIDC login challenge. When Hydra marks skip=true for an existing SSO session, the control service auto-accepts the login request and returns the redirect URL immediately.
+      security: []
+      parameters:
+        - name: login_challenge
+          in: query
+          required: true
+          schema:
+            type: string
+            minLength: 1
+      responses:
+        '200':
+          description: Login challenge state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OIDCSSOLoginChallengeResponse'
+        '400':
+          $ref: '#/components/responses/Problem-2'
+        '404':
+          $ref: '#/components/responses/Problem-2'
+        '502':
+          $ref: '#/components/responses/Problem-2'
+  /aep/v1/auth/sso/login-complete:
+    post:
+      tags:
+        - Authentication
+      operationId: completeOIDCSSOLogin
+      description: Completes an Ory Hydra login challenge using the authenticated AEP caller session and returns Hydra's redirect URL.
+      security:
+        - aepBearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OIDCSSOLoginCompleteRequest'
+      responses:
+        '200':
+          description: Login accepted
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OIDCSSORedirectResponse'
+        '400':
+          $ref: '#/components/responses/Problem-2'
+        '401':
+          $ref: '#/components/responses/Problem-2'
+        '404':
+          $ref: '#/components/responses/Problem-2'
+        '502':
+          $ref: '#/components/responses/Problem-2'
+  /aep/v1/auth/sso/consent-complete:
+    post:
+      tags:
+        - Authentication
+      operationId: completeOIDCSSOConsent
+      description: Completes an Ory Hydra consent challenge for trusted first-party platform clients, populating fresh user profile and role claims in the issued ID token.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OIDCSSOConsentCompleteRequest'
+      responses:
+        '200':
+          description: Consent accepted
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OIDCSSORedirectResponse'
+        '400':
+          $ref: '#/components/responses/Problem-2'
+        '403':
+          $ref: '#/components/responses/Problem-2'
+        '404':
+          $ref: '#/components/responses/Problem-2'
+        '502':
+          $ref: '#/components/responses/Problem-2'
+  /aep/v1/auth/sso/logout-complete:
+    post:
+      tags:
+        - Authentication
+      operationId: completeOIDCSSOLogout
+      description: Accepts an Ory Hydra logout challenge and returns Hydra's post-logout redirect URL.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OIDCSSOLogoutCompleteRequest'
+      responses:
+        '200':
+          description: Logout accepted
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OIDCSSORedirectResponse'
+        '400':
+          $ref: '#/components/responses/Problem-2'
+        '404':
+          $ref: '#/components/responses/Problem-2'
+        '502':
+          $ref: '#/components/responses/Problem-2'
   /aep/v1/auth/refresh:
     post:
       tags:
@@ -181,7 +398,7 @@ paths:
         '200':
           $ref: '#/components/responses/TokenResponse'
         '401':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
   /aep/v1/auth/logout:
     post:
       tags:
@@ -199,7 +416,7 @@ paths:
         '204':
           description: Session revoked
         '401':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
   /aep/v1/user/activation:
     post:
       tags:
@@ -222,11 +439,11 @@ paths:
               schema:
                 $ref: '#/components/schemas/EntitlementTokenResponse'
         '400':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '401':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '403':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
   /aep/v1/user/me:
     get:
       tags:
@@ -240,7 +457,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/CurrentIdentity'
         '401':
-          $ref: '#/components/responses/Problem-2'
+          $ref: '#/components/responses/Problem'
   /aep/v1/user/entitlements:
     get:
       tags:
@@ -255,9 +472,9 @@ paths:
               schema:
                 $ref: '#/components/schemas/UserEntitlements'
         '401':
-          $ref: '#/components/responses/Problem-2'
+          $ref: '#/components/responses/Problem'
         '500':
-          $ref: '#/components/responses/Problem-2'
+          $ref: '#/components/responses/Problem'
   /aep/v1/user/profile:
     get:
       tags:
@@ -271,7 +488,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/UserProfile'
         '401':
-          $ref: '#/components/responses/Problem-2'
+          $ref: '#/components/responses/Problem'
     patch:
       tags:
         - User Runtime
@@ -290,9 +507,9 @@ paths:
               schema:
                 $ref: '#/components/schemas/UserProfile'
         '400':
-          $ref: '#/components/responses/Problem-2'
+          $ref: '#/components/responses/Problem'
         '401':
-          $ref: '#/components/responses/Problem-2'
+          $ref: '#/components/responses/Problem'
   /aep/v1/user/profiles:
     get:
       tags:
@@ -313,9 +530,9 @@ paths:
               schema:
                 $ref: '#/components/schemas/UserProfileBatchResponse'
         '400':
-          $ref: '#/components/responses/Problem-2'
+          $ref: '#/components/responses/Problem'
         '401':
-          $ref: '#/components/responses/Problem-2'
+          $ref: '#/components/responses/Problem'
   /aep/v1/user/heartbeat:
     post:
       tags:
@@ -338,9 +555,9 @@ paths:
               schema:
                 $ref: '#/components/schemas/HeartbeatResponse'
         '400':
-          $ref: '#/components/responses/Problem-2'
+          $ref: '#/components/responses/Problem-3'
         '401':
-          $ref: '#/components/responses/Problem-2'
+          $ref: '#/components/responses/Problem-3'
   /aep/v1/user/control-events:
     get:
       tags:
@@ -370,7 +587,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ControlEventPage'
         '401':
-          $ref: '#/components/responses/Problem-2'
+          $ref: '#/components/responses/Problem-3'
   /aep/v1/user/control-events/{deliveryId}/acknowledge:
     post:
       tags:
@@ -391,9 +608,9 @@ paths:
         '204':
           description: Durable receipt recorded
         '404':
-          $ref: '#/components/responses/Problem-2'
+          $ref: '#/components/responses/Problem-3'
         '409':
-          $ref: '#/components/responses/Problem-2'
+          $ref: '#/components/responses/Problem-3'
   /aep/v1/user/control-events/{deliveryId}/result:
     post:
       tags:
@@ -413,9 +630,9 @@ paths:
         '204':
           description: Execution state recorded
         '404':
-          $ref: '#/components/responses/Problem-2'
+          $ref: '#/components/responses/Problem-3'
         '409':
-          $ref: '#/components/responses/Problem-2'
+          $ref: '#/components/responses/Problem-3'
   /aep/v1/user/skills/manifest:
     get:
       tags:
@@ -440,7 +657,7 @@ paths:
         '304':
           description: Manifest unchanged
         '401':
-          $ref: '#/components/responses/Problem-2'
+          $ref: '#/components/responses/Problem'
   /aep/v1/user/skills/catalog:
     get:
       tags:
@@ -455,9 +672,9 @@ paths:
               schema:
                 $ref: '#/components/schemas/SkillCatalog'
         '401':
-          $ref: '#/components/responses/Problem-2'
+          $ref: '#/components/responses/Problem'
         '500':
-          $ref: '#/components/responses/Problem-2'
+          $ref: '#/components/responses/Problem'
   /aep/v1/user/skill-selections/{skillId}/partners/{partnerUid}:
     parameters:
       - $ref: '#/components/parameters/SkillId'
@@ -486,13 +703,13 @@ paths:
               schema:
                 $ref: '#/components/schemas/SkillSelection'
         '400':
-          $ref: '#/components/responses/Problem-2'
+          $ref: '#/components/responses/Problem'
         '403':
-          $ref: '#/components/responses/Problem-2'
+          $ref: '#/components/responses/Problem'
         '404':
-          $ref: '#/components/responses/Problem-2'
+          $ref: '#/components/responses/Problem'
         '409':
-          $ref: '#/components/responses/Problem-2'
+          $ref: '#/components/responses/Problem'
     delete:
       tags:
         - User Runtime
@@ -506,9 +723,9 @@ paths:
               schema:
                 $ref: '#/components/schemas/SkillSelection'
         '400':
-          $ref: '#/components/responses/Problem-2'
+          $ref: '#/components/responses/Problem'
         '404':
-          $ref: '#/components/responses/Problem-2'
+          $ref: '#/components/responses/Problem'
   /aep/v1/user/skills/{skillId}/versions/{version}/package:
     get:
       tags:
@@ -526,15 +743,15 @@ paths:
                 type: string
                 format: binary
         '400':
-          $ref: '#/components/responses/Problem-2'
+          $ref: '#/components/responses/Problem'
         '403':
-          $ref: '#/components/responses/Problem-2'
+          $ref: '#/components/responses/Problem'
         '404':
-          $ref: '#/components/responses/Problem-2'
+          $ref: '#/components/responses/Problem'
         '410':
-          $ref: '#/components/responses/Problem-2'
+          $ref: '#/components/responses/Problem'
         '503':
-          $ref: '#/components/responses/Problem-2'
+          $ref: '#/components/responses/Problem'
   /aep/v1/user/skills/sync-results:
     post:
       tags:
@@ -550,7 +767,7 @@ paths:
         '202':
           description: Result accepted
         '400':
-          $ref: '#/components/responses/Problem-2'
+          $ref: '#/components/responses/Problem'
   /aep/v1/user/events/batch:
     post:
       tags:
@@ -570,9 +787,9 @@ paths:
               schema:
                 $ref: '#/components/schemas/EventBatchResponse'
         '400':
-          $ref: '#/components/responses/Problem-2'
+          $ref: '#/components/responses/Problem'
         '413':
-          $ref: '#/components/responses/Problem-2'
+          $ref: '#/components/responses/Problem'
   /aep/v1/user/credentials:
     get:
       tags:
@@ -612,9 +829,9 @@ paths:
               schema:
                 $ref: '#/components/schemas/ResolvedCredential'
         '403':
-          $ref: '#/components/responses/Problem-2'
+          $ref: '#/components/responses/Problem'
         '404':
-          $ref: '#/components/responses/Problem-2'
+          $ref: '#/components/responses/Problem'
   /aep/v1/user/models:
     get:
       tags:
@@ -651,9 +868,9 @@ paths:
               schema:
                 $ref: '#/components/schemas/PlatformUserPage'
         '401':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '403':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
     post:
       tags:
         - Admin Users
@@ -674,11 +891,11 @@ paths:
               schema:
                 $ref: '#/components/schemas/PlatformUser'
         '400':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '403':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '409':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
   /aep/v1/admin/users/import:
     post:
       tags:
@@ -701,16 +918,16 @@ paths:
               schema:
                 $ref: '#/components/schemas/ImportPlatformUsersResponse'
         '400':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '403':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '422':
           description: 'No row could be created: the problem document carries the import result counts and the rejected rows as extension members.'
           content:
             application/problem+json:
               schema:
                 allOf:
-                  - $ref: '#/components/schemas/Problem'
+                  - $ref: '#/components/schemas/Problem-2'
                   - $ref: '#/components/schemas/ImportPlatformUsersResponse'
   /aep/v1/admin/users/{userId}:
     get:
@@ -729,9 +946,9 @@ paths:
               schema:
                 $ref: '#/components/schemas/PlatformUser'
         '403':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '404':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
     delete:
       tags:
         - Admin Users
@@ -744,9 +961,9 @@ paths:
         '204':
           description: User and their bindings deleted; sessions revoked
         '403':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '404':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
     patch:
       tags:
         - Admin Users
@@ -769,11 +986,11 @@ paths:
               schema:
                 $ref: '#/components/schemas/PlatformUser'
         '400':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '403':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '404':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
   /aep/v1/admin/users/{userId}/reset-password:
     post:
       tags:
@@ -794,13 +1011,13 @@ paths:
         '204':
           description: Temporary password set and refresh sessions revoked
         '400':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '403':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '404':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '409':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
   /aep/v1/admin/permissions:
     get:
       tags:
@@ -816,9 +1033,9 @@ paths:
               schema:
                 $ref: '#/components/schemas/PermissionPage'
         '401':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '403':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
   /aep/v1/admin/roles:
     get:
       tags:
@@ -837,9 +1054,9 @@ paths:
               schema:
                 $ref: '#/components/schemas/RolePage'
         '401':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '403':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
     post:
       tags:
         - Admin RBAC
@@ -860,11 +1077,11 @@ paths:
               schema:
                 $ref: '#/components/schemas/Role'
         '400':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '403':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '409':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
   /aep/v1/admin/roles/{roleId}:
     parameters:
       - $ref: '#/components/parameters/RoleId'
@@ -882,11 +1099,11 @@ paths:
               schema:
                 $ref: '#/components/schemas/Role'
         '401':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '403':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '404':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
     patch:
       tags:
         - Admin RBAC
@@ -907,15 +1124,15 @@ paths:
               schema:
                 $ref: '#/components/schemas/Role'
         '400':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '401':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '403':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '404':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '409':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
     delete:
       tags:
         - Admin RBAC
@@ -926,13 +1143,13 @@ paths:
         '204':
           description: Role deleted
         '401':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '403':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '404':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '409':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
   /aep/v1/admin/teams:
     get:
       tags:
@@ -951,9 +1168,9 @@ paths:
               schema:
                 $ref: '#/components/schemas/TeamPage'
         '401':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '403':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
     post:
       tags:
         - Admin RBAC
@@ -974,11 +1191,11 @@ paths:
               schema:
                 $ref: '#/components/schemas/Team'
         '400':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '403':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '409':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
   /aep/v1/admin/teams/{teamId}:
     parameters:
       - $ref: '#/components/parameters/TeamId'
@@ -996,11 +1213,11 @@ paths:
               schema:
                 $ref: '#/components/schemas/Team'
         '401':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '403':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '404':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
     patch:
       tags:
         - Admin RBAC
@@ -1021,15 +1238,15 @@ paths:
               schema:
                 $ref: '#/components/schemas/Team'
         '400':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '401':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '403':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '404':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '409':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
     delete:
       tags:
         - Admin RBAC
@@ -1040,13 +1257,13 @@ paths:
         '204':
           description: Team deleted
         '401':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '403':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '404':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '409':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
   /aep/v1/admin/users/{userId}/rbac:
     put:
       tags:
@@ -1070,11 +1287,60 @@ paths:
               schema:
                 $ref: '#/components/schemas/UserRBAC'
         '400':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '403':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '404':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
+  /aep/v1/admin/users/{userId}/teams:
+    patch:
+      tags:
+        - Admin RBAC
+      operationId: patchUserTeams
+      security:
+        - aepBearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - teamIds
+              properties:
+                teamIds:
+                  type: array
+                  minItems: 1
+                  maxItems: 64
+                  items:
+                    type: string
+      responses:
+        '200':
+          description: User team bindings
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - userId
+                  - teamIds
+                properties:
+                  userId:
+                    type: string
+                  teamIds:
+                    type: array
+                    items:
+                      type: string
+        '400':
+          $ref: '#/components/responses/Problem-2'
+        '403':
+          $ref: '#/components/responses/Problem-2'
+        '404':
+          $ref: '#/components/responses/Problem-2'
+        '409':
+          $ref: '#/components/responses/Problem-2'
   /aep/v1/admin/sessions:
     get:
       tags:
@@ -1142,9 +1408,9 @@ paths:
                       - string
                       - 'null'
         '401':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '403':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
   /aep/v1/admin/sessions/{sessionId}/revoke:
     post:
       tags:
@@ -1164,11 +1430,11 @@ paths:
         '204':
           description: Session revoked
         '401':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '403':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '404':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
   /aep/v1/admin/agents:
     get:
       tags:
@@ -1195,9 +1461,9 @@ paths:
               schema:
                 $ref: '#/components/schemas/AgentDirectoryPage'
         '401':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '403':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
     post:
       tags:
         - Admin Agents
@@ -1219,13 +1485,13 @@ paths:
               schema:
                 $ref: '#/components/schemas/AgentResponse'
         '400':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '401':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '403':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '409':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
   /aep/v1/admin/agents/{agentId}:
     delete:
       tags:
@@ -1240,13 +1506,13 @@ paths:
         '204':
           description: Digital employee deleted
         '401':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '403':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '404':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '409':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
   /aep/v1/admin/agents/{agentId}/profile:
     put:
       tags:
@@ -1271,13 +1537,40 @@ paths:
               schema:
                 $ref: '#/components/schemas/UpdateAgentProfileResponse'
         '400':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '401':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '403':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '404':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
+  /aep/v1/admin/identity-plugins:
+    get:
+      tags:
+        - Admin Identity
+      operationId: listIdentityPlugins
+      description: Requires the identity.read permission (or a full administrator). Returns the built-in and registered identity provider plugin catalog with declarative configFields and secretFields for dynamic UI rendering.
+      security:
+        - aepBearerAuth: []
+      responses:
+        '200':
+          description: Identity provider plugin catalog
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - plugins
+                properties:
+                  plugins:
+                    type: array
+                    items:
+                      type: object
+                      additionalProperties: true
+        '401':
+          $ref: '#/components/responses/Problem-2'
+        '403':
+          $ref: '#/components/responses/Problem-2'
   /aep/v1/admin/identity-sources:
     get:
       tags:
@@ -1297,9 +1590,9 @@ paths:
               schema:
                 $ref: '#/components/schemas/IdentitySourcePage'
         '401':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '403':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
     post:
       tags:
         - Admin Identity
@@ -1321,13 +1614,13 @@ paths:
               schema:
                 $ref: '#/components/schemas/IdentitySource'
         '400':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '401':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '403':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '409':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
   /aep/v1/admin/identity-sources/{sourceId}:
     patch:
       tags:
@@ -1357,13 +1650,36 @@ paths:
               schema:
                 $ref: '#/components/schemas/IdentitySource'
         '400':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '401':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '403':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '404':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
+    delete:
+      tags:
+        - Admin Identity
+      operationId: deleteIdentitySource
+      description: Requires the identity.write permission (or a full administrator). Deletes an external identity source along with its encrypted secret.
+      security:
+        - aepBearerAuth: []
+      parameters:
+        - name: sourceId
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 1
+      responses:
+        '204':
+          description: Identity source deleted
+        '401':
+          $ref: '#/components/responses/Problem-2'
+        '403':
+          $ref: '#/components/responses/Problem-2'
+        '404':
+          $ref: '#/components/responses/Problem-2'
   /aep/v1/admin/identity-sources/{sourceId}/secret:
     put:
       tags:
@@ -1389,15 +1705,59 @@ paths:
         '204':
           description: Identity source secret updated
         '400':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '401':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '403':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '404':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '503':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
+  /aep/v1/admin/identity-sources/{sourceId}/test:
+    post:
+      tags:
+        - Admin Identity
+      operationId: testIdentitySource
+      description: Requires the identity.write permission (or a full administrator). Executes a live connectivity and configuration test against the upstream identity provider.
+      security:
+        - aepBearerAuth: []
+      parameters:
+        - name: sourceId
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 1
+      responses:
+        '200':
+          description: Connectivity test result
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - ok
+                  - latencyMs
+                  - summary
+                properties:
+                  ok:
+                    type: boolean
+                  latencyMs:
+                    type: integer
+                  summary:
+                    type: string
+                  details:
+                    type: object
+                    additionalProperties: true
+                  error:
+                    type: string
+        '401':
+          $ref: '#/components/responses/Problem-2'
+        '403':
+          $ref: '#/components/responses/Problem-2'
+        '404':
+          $ref: '#/components/responses/Problem-2'
   /aep/v1/admin/identity-sources/{sourceId}/sync:
     post:
       tags:
@@ -1427,17 +1787,144 @@ paths:
               schema:
                 $ref: '#/components/schemas/SyncIdentitySourceResponse'
         '400':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '401':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '403':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '404':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '502':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '503':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
+  /aep/v1/admin/oidc-clients:
+    get:
+      tags:
+        - Admin Identity
+      operationId: listOidcClients
+      description: Requires the identity.read permission (or a full administrator). Lists OAuth2/OIDC relying party clients registered in the unified OIDC OP.
+      security:
+        - aepBearerAuth: []
+      responses:
+        '200':
+          description: Registered OIDC clients
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - enabled
+                  - issuer
+                  - clients
+                properties:
+                  enabled:
+                    type: boolean
+                  issuer:
+                    type: string
+                  clients:
+                    type: array
+                    items:
+                      type: object
+                      additionalProperties: true
+        '401':
+          $ref: '#/components/responses/Problem-2'
+        '403':
+          $ref: '#/components/responses/Problem-2'
+    post:
+      tags:
+        - Admin Identity
+      operationId: createOidcClient
+      description: Requires the identity.write permission (or a full administrator). Registers a new OIDC relying party client in the unified OIDC OP and returns its generated clientSecret once.
+      security:
+        - aepBearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - clientName
+                - redirectUris
+              properties:
+                clientId:
+                  type: string
+                clientName:
+                  type: string
+                  minLength: 1
+                redirectUris:
+                  type: array
+                  items:
+                    type: string
+                    format: uri
+                  minItems: 1
+                postLogoutRedirectUris:
+                  type: array
+                  items:
+                    type: string
+                    format: uri
+                backchannelLogoutUri:
+                  type: string
+                  format: uri
+                scopes:
+                  type: array
+                  items:
+                    type: string
+      responses:
+        '201':
+          description: OIDC client created
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - client
+                  - clientSecret
+                properties:
+                  client:
+                    type: object
+                    additionalProperties: true
+                  clientSecret:
+                    type: string
+        '400':
+          $ref: '#/components/responses/Problem-2'
+        '401':
+          $ref: '#/components/responses/Problem-2'
+        '403':
+          $ref: '#/components/responses/Problem-2'
+        '409':
+          $ref: '#/components/responses/Problem-2'
+        '503':
+          $ref: '#/components/responses/Problem-2'
+  /aep/v1/admin/oidc-clients/{clientId}:
+    delete:
+      tags:
+        - Admin Identity
+      operationId: deleteOidcClient
+      description: Requires the identity.write permission (or a full administrator). Deletes a custom OIDC relying party client. Built-in first-party clients are protected.
+      security:
+        - aepBearerAuth: []
+      parameters:
+        - name: clientId
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 1
+      responses:
+        '204':
+          description: OIDC client deleted
+        '401':
+          $ref: '#/components/responses/Problem-2'
+        '403':
+          $ref: '#/components/responses/Problem-2'
+        '404':
+          $ref: '#/components/responses/Problem-2'
+        '409':
+          $ref: '#/components/responses/Problem-2'
+        '503':
+          $ref: '#/components/responses/Problem-2'
   /aep/v1/admin/identity-sources/{sourceId}/mappings:
     get:
       tags:
@@ -1473,9 +1960,41 @@ paths:
               schema:
                 $ref: '#/components/schemas/IdentityMappingPage'
         '401':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '403':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
+    post:
+      tags:
+        - Admin Identity
+      operationId: createIdentityMapping
+      description: Requires identity.write. Creates an external user mapping on an enabled IM directory for an active human user in the same deployment. An existing mapping, including a disabled mapping, is never overwritten. Problem codes include INVALID_IDENTITY_MAPPING, RESOURCE_NOT_FOUND, and IDENTITY_MAPPING_EXISTS.
+      security:
+        - aepBearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/SourceId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateIdentityMappingRequest'
+      responses:
+        '201':
+          description: User mapping created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IdentityMappingResult'
+        '400':
+          $ref: '#/components/responses/Problem-2'
+        '401':
+          $ref: '#/components/responses/Problem-2'
+        '403':
+          $ref: '#/components/responses/Problem-2'
+        '404':
+          $ref: '#/components/responses/Problem-2'
+        '409':
+          $ref: '#/components/responses/Problem-2'
     put:
       tags:
         - Admin Identity
@@ -1499,13 +2018,13 @@ paths:
               schema:
                 $ref: '#/components/schemas/IdentityMappingResult'
         '400':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '401':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '403':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '404':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
   /aep/v1/admin/identity-sources/{sourceId}/mappings/{subjectType}/{externalId}:
     delete:
       tags:
@@ -1522,9 +2041,9 @@ paths:
         '204':
           description: Mapping removed
         '401':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '403':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
   /aep/v1/admin/data-scope-rules:
     get:
       tags:
@@ -1544,9 +2063,9 @@ paths:
               schema:
                 $ref: '#/components/schemas/DataScopeRulePage'
         '401':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '403':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
     post:
       tags:
         - Admin Data Scope
@@ -1568,13 +2087,13 @@ paths:
               schema:
                 $ref: '#/components/schemas/DataScopeRule'
         '400':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '401':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '403':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '409':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
   /aep/v1/admin/data-scope-rules/{ruleId}:
     parameters:
       - $ref: '#/components/parameters/RuleId'
@@ -1593,11 +2112,11 @@ paths:
               schema:
                 $ref: '#/components/schemas/DataScopeRule'
         '401':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '403':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '404':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
     delete:
       tags:
         - Admin Data Scope
@@ -1609,9 +2128,9 @@ paths:
         '204':
           description: Data scope rule deleted
         '401':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '403':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
   /aep/v1/admin/data-scope/context:
     get:
       tags:
@@ -1635,13 +2154,13 @@ paths:
               schema:
                 $ref: '#/components/schemas/RetrievalContext'
         '400':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '401':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '403':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '404':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
   /aep/v1/admin/data-scope/simulate:
     post:
       tags:
@@ -1664,13 +2183,13 @@ paths:
               schema:
                 $ref: '#/components/schemas/DataScopeSimulationResponse'
         '400':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '401':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '403':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '404':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
   /aep/v1/admin/skills:
     get:
       tags:
@@ -1710,11 +2229,11 @@ paths:
         '201':
           $ref: '#/components/responses/AdminSkill'
         '400':
-          $ref: '#/components/responses/Problem-2'
+          $ref: '#/components/responses/Problem'
         '409':
-          $ref: '#/components/responses/Problem-2'
+          $ref: '#/components/responses/Problem'
         '410':
-          $ref: '#/components/responses/Problem-2'
+          $ref: '#/components/responses/Problem'
   /aep/v1/admin/skills/{skillId}:
     parameters:
       - $ref: '#/components/parameters/SkillId'
@@ -1726,9 +2245,9 @@ paths:
         '200':
           $ref: '#/components/responses/AdminSkill'
         '400':
-          $ref: '#/components/responses/Problem-2'
+          $ref: '#/components/responses/Problem'
         '404':
-          $ref: '#/components/responses/Problem-2'
+          $ref: '#/components/responses/Problem'
     patch:
       tags:
         - Admin Skills
@@ -1743,7 +2262,7 @@ paths:
         '200':
           $ref: '#/components/responses/AdminSkill'
         '400':
-          $ref: '#/components/responses/Problem-2'
+          $ref: '#/components/responses/Problem'
     delete:
       tags:
         - Admin Skills
@@ -1760,9 +2279,9 @@ paths:
         '204':
           description: Skill deleted
         '400':
-          $ref: '#/components/responses/Problem-2'
+          $ref: '#/components/responses/Problem'
         '409':
-          $ref: '#/components/responses/Problem-2'
+          $ref: '#/components/responses/Problem'
   /aep/v1/admin/skills/{skillId}/versions:
     post:
       tags:
@@ -1803,9 +2322,9 @@ paths:
               schema:
                 $ref: '#/components/schemas/SkillVersion'
         '400':
-          $ref: '#/components/responses/Problem-2'
+          $ref: '#/components/responses/Problem'
         '409':
-          $ref: '#/components/responses/Problem-2'
+          $ref: '#/components/responses/Problem'
   /aep/v1/admin/skills/{skillId}/versions/{version}/publish:
     post:
       tags:
@@ -1827,9 +2346,9 @@ paths:
               schema:
                 $ref: '#/components/schemas/SkillVersion'
         '400':
-          $ref: '#/components/responses/Problem-2'
+          $ref: '#/components/responses/Problem'
         '404':
-          $ref: '#/components/responses/Problem-2'
+          $ref: '#/components/responses/Problem'
   /aep/v1/admin/skills/{skillId}/versions/{version}:
     get:
       tags:
@@ -1846,9 +2365,9 @@ paths:
               schema:
                 $ref: '#/components/schemas/SkillVersion'
         '400':
-          $ref: '#/components/responses/Problem-2'
+          $ref: '#/components/responses/Problem'
         '404':
-          $ref: '#/components/responses/Problem-2'
+          $ref: '#/components/responses/Problem'
     delete:
       tags:
         - Admin Skills
@@ -1865,9 +2384,9 @@ paths:
         '204':
           description: Version withdrawn
         '400':
-          $ref: '#/components/responses/Problem-2'
+          $ref: '#/components/responses/Problem'
         '404':
-          $ref: '#/components/responses/Problem-2'
+          $ref: '#/components/responses/Problem'
   /aep/v1/admin/skills/{skillId}/versions/{version}/purge:
     post:
       tags:
@@ -1891,13 +2410,13 @@ paths:
         '204':
           description: Version purged
         '400':
-          $ref: '#/components/responses/Problem-2'
+          $ref: '#/components/responses/Problem'
         '404':
-          $ref: '#/components/responses/Problem-2'
+          $ref: '#/components/responses/Problem'
         '409':
-          $ref: '#/components/responses/Problem-2'
+          $ref: '#/components/responses/Problem'
         '503':
-          $ref: '#/components/responses/Problem-2'
+          $ref: '#/components/responses/Problem'
   /aep/v1/admin/skills/{skillId}/installations:
     get:
       tags:
@@ -1922,9 +2441,9 @@ paths:
               schema:
                 $ref: '#/components/schemas/SkillInstallationPage'
         '400':
-          $ref: '#/components/responses/Problem-2'
+          $ref: '#/components/responses/Problem'
         '404':
-          $ref: '#/components/responses/Problem-2'
+          $ref: '#/components/responses/Problem'
   /aep/v1/admin/skill-assignments:
     get:
       tags:
@@ -1933,6 +2452,11 @@ paths:
       parameters:
         - $ref: '#/components/parameters/Cursor'
         - $ref: '#/components/parameters/Limit-2'
+        - name: skillId
+          in: query
+          description: Return only assignments for this Skill. Keep the same filter when following nextCursor.
+          schema:
+            type: string
       responses:
         '200':
           $ref: '#/components/responses/AssignmentList'
@@ -1950,7 +2474,7 @@ paths:
         '201':
           $ref: '#/components/responses/Assignment'
         '400':
-          $ref: '#/components/responses/Problem-2'
+          $ref: '#/components/responses/Problem'
   /aep/v1/admin/skill-assignments/{assignmentId}:
     delete:
       tags:
@@ -2026,15 +2550,20 @@ paths:
                       - 'null'
                     format: date-time
         '400':
-          $ref: '#/components/responses/Problem-2'
+          $ref: '#/components/responses/Problem'
         '404':
-          $ref: '#/components/responses/Problem-2'
+          $ref: '#/components/responses/Problem'
   /aep/v1/admin/control-events:
     get:
       tags:
         - Admin Control Events
       operationId: listControlEvents
       parameters:
+        - name: search
+          in: query
+          description: Case-insensitive literal substring in a single event field. Blank input is ignored.
+          schema:
+            type: string
         - name: includeTotal
           in: query
           description: Return the filtered total on the first page.
@@ -2089,7 +2618,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/AdminControlEvent'
         '400':
-          $ref: '#/components/responses/Problem-2'
+          $ref: '#/components/responses/Problem-3'
   /aep/v1/admin/control-events/{eventId}:
     get:
       tags:
@@ -2105,7 +2634,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/AdminControlEvent'
         '404':
-          $ref: '#/components/responses/Problem-2'
+          $ref: '#/components/responses/Problem-3'
   /aep/v1/admin/control-events/{eventId}/cancel:
     post:
       tags:
@@ -2122,15 +2651,20 @@ paths:
               schema:
                 $ref: '#/components/schemas/AdminControlEvent'
         '404':
-          $ref: '#/components/responses/Problem-2'
+          $ref: '#/components/responses/Problem-3'
         '409':
-          $ref: '#/components/responses/Problem-2'
+          $ref: '#/components/responses/Problem-3'
   /aep/v1/admin/control-events/{eventId}/deliveries:
     get:
       tags:
         - Admin Control Events
       operationId: listControlEventDeliveries
       parameters:
+        - name: search
+          in: query
+          description: Case-insensitive literal substring in a single event field. Blank input is ignored.
+          schema:
+            type: string
         - name: includeTotal
           in: query
           description: Return the filtered total on the first page.
@@ -2155,7 +2689,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/DeliveryPage'
         '404':
-          $ref: '#/components/responses/Problem-2'
+          $ref: '#/components/responses/Problem-3'
   /aep/v1/admin/licenses:
     get:
       tags:
@@ -2181,11 +2715,11 @@ paths:
               schema:
                 $ref: '#/components/schemas/CurrentLicense'
         '401':
-          $ref: '#/components/responses/Problem-2'
+          $ref: '#/components/responses/Problem'
         '403':
-          $ref: '#/components/responses/Problem-2'
+          $ref: '#/components/responses/Problem'
         '500':
-          $ref: '#/components/responses/Problem-2'
+          $ref: '#/components/responses/Problem'
   /aep/v1/admin/licenses/{licenseId}:
     parameters:
       - $ref: '#/components/parameters/LicenseId'
@@ -2197,7 +2731,7 @@ paths:
         '200':
           $ref: '#/components/responses/License'
         '404':
-          $ref: '#/components/responses/Problem-2'
+          $ref: '#/components/responses/Problem'
   /aep/v1/admin/licenses/import:
     post:
       tags:
@@ -2213,9 +2747,9 @@ paths:
         '201':
           $ref: '#/components/responses/License'
         '409':
-          $ref: '#/components/responses/Problem-2'
+          $ref: '#/components/responses/Problem'
         '422':
-          $ref: '#/components/responses/Problem-2'
+          $ref: '#/components/responses/Problem'
   /aep/v1/admin/licenses/{licenseId}/revoke:
     post:
       tags:
@@ -2227,7 +2761,7 @@ paths:
         '200':
           $ref: '#/components/responses/LicenseRevocation'
         '404':
-          $ref: '#/components/responses/Problem-2'
+          $ref: '#/components/responses/Problem'
   /aep/v1/admin/events:
     get:
       tags:
@@ -2235,6 +2769,11 @@ paths:
       operationId: searchEvents
       description: Returns persisted client telemetry for audit and operational analysis. This endpoint is not a live event stream; clients should use cursor pagination and poll at an appropriate interval for updates.
       parameters:
+        - name: search
+          in: query
+          description: Case-insensitive literal substring in a single event field. Blank input is ignored.
+          schema:
+            type: string
         - name: includeTotal
           in: query
           description: Return the filtered total on the first page.
@@ -2290,6 +2829,11 @@ paths:
       operationId: listAuthenticationAudit
       description: Returns the persisted authentication audit trail (login success, failure, throttle, and password change) recorded by the control service, newest first. Read-only, cursor paginated, and always scoped to the caller's deployment.
       parameters:
+        - name: search
+          in: query
+          description: Case-insensitive literal substring in a single event field. Blank input is ignored.
+          schema:
+            type: string
         - name: includeTotal
           in: query
           description: Return the filtered total on the first page.
@@ -2327,9 +2871,9 @@ paths:
               schema:
                 $ref: '#/components/schemas/AuthenticationAuditPage'
         '400':
-          $ref: '#/components/responses/Problem-2'
+          $ref: '#/components/responses/Problem'
         '403':
-          $ref: '#/components/responses/Problem-2'
+          $ref: '#/components/responses/Problem'
   /aep/v1/admin/audit/operations:
     get:
       tags:
@@ -2385,9 +2929,63 @@ paths:
               schema:
                 $ref: '#/components/schemas/AdminAuditPage'
         '400':
-          $ref: '#/components/responses/Problem-2'
+          $ref: '#/components/responses/Problem'
         '403':
-          $ref: '#/components/responses/Problem-2'
+          $ref: '#/components/responses/Problem'
+  /aep/v1/admin/audit/export:
+    get:
+      tags:
+        - Admin Audit
+      operationId: exportAdminAudit
+      description: Streams administrative operation or authentication audit logs in JSONL (application/x-ndjson) or CSV (text/csv with UTF-8 BOM and formula injection protection) format for compliance archiving. Requires audit.read.
+      parameters:
+        - name: type
+          in: query
+          schema:
+            type: string
+            enum:
+              - operations
+              - authentication
+            default: operations
+        - name: format
+          in: query
+          schema:
+            type: string
+            enum:
+              - jsonl
+              - csv
+            default: jsonl
+        - name: from
+          in: query
+          schema:
+            type: string
+            format: date-time
+        - name: to
+          in: query
+          schema:
+            type: string
+            format: date-time
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50000
+            default: 5000
+      responses:
+        '200':
+          description: Exported audit stream
+          content:
+            application/x-ndjson:
+              schema:
+                type: string
+            text/csv:
+              schema:
+                type: string
+        '400':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/Problem'
   /aep/v1/admin/credentials:
     get:
       tags:
@@ -2427,7 +3025,7 @@ paths:
         '200':
           $ref: '#/components/responses/CredentialMetadata'
         '404':
-          $ref: '#/components/responses/Problem-2'
+          $ref: '#/components/responses/Problem'
     patch:
       tags:
         - Admin Credentials
@@ -2445,9 +3043,14 @@ paths:
       tags:
         - Admin Credentials
       operationId: deleteCredential
+      description: Deletes a credential after locking its row and verifying that no active reference exists. Soft-deleted connectors are detached instead of blocking deletion. An active model, client-credential, fallback-pool, connector, or gateway security reference returns 409 CREDENTIAL_IN_USE with referenceCount and references.
       responses:
         '204':
           description: Credential revoked and deleted
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
   /aep/v1/admin/credentials/{credentialId}/rotate:
     post:
       tags:
@@ -2489,7 +3092,7 @@ paths:
         '201':
           $ref: '#/components/responses/CredentialAssignment'
         '409':
-          $ref: '#/components/responses/Problem-2'
+          $ref: '#/components/responses/Problem'
   /aep/v1/admin/credential-assignments/{assignmentId}:
     delete:
       tags:
@@ -2563,15 +3166,15 @@ paths:
         '201':
           $ref: '#/components/responses/Asset'
         '400':
-          $ref: '#/components/responses/Problem-2'
+          $ref: '#/components/responses/Problem'
         '403':
-          $ref: '#/components/responses/Problem-2'
+          $ref: '#/components/responses/Problem'
         '404':
-          $ref: '#/components/responses/Problem-2'
+          $ref: '#/components/responses/Problem'
         '409':
-          $ref: '#/components/responses/Problem-2'
+          $ref: '#/components/responses/Problem'
         '503':
-          $ref: '#/components/responses/Problem-2'
+          $ref: '#/components/responses/Problem'
   /aep/v1/admin/assets/runtime:
     get:
       tags:
@@ -2602,7 +3205,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/AssetRuntimeList'
         '400':
-          $ref: '#/components/responses/Problem-2'
+          $ref: '#/components/responses/Problem'
   /aep/v1/admin/assets/execution-state:
     get:
       tags:
@@ -2617,7 +3220,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/AssetExecutionState'
         '500':
-          $ref: '#/components/responses/Problem-2'
+          $ref: '#/components/responses/Problem'
   /aep/v1/admin/assets/{assetId}/detect:
     post:
       tags:
@@ -2639,11 +3242,11 @@ paths:
         '200':
           $ref: '#/components/responses/Asset'
         '400':
-          $ref: '#/components/responses/Problem-2'
+          $ref: '#/components/responses/Problem'
         '403':
-          $ref: '#/components/responses/Problem-2'
+          $ref: '#/components/responses/Problem'
         '404':
-          $ref: '#/components/responses/Problem-2'
+          $ref: '#/components/responses/Problem'
   /aep/v1/admin/assets/{assetId}/print-test:
     post:
       tags:
@@ -2672,13 +3275,13 @@ paths:
               schema:
                 $ref: '#/components/schemas/AssetPrintJob'
         '400':
-          $ref: '#/components/responses/Problem-2'
+          $ref: '#/components/responses/Problem'
         '403':
-          $ref: '#/components/responses/Problem-2'
+          $ref: '#/components/responses/Problem'
         '404':
-          $ref: '#/components/responses/Problem-2'
+          $ref: '#/components/responses/Problem'
         '409':
-          $ref: '#/components/responses/Problem-2'
+          $ref: '#/components/responses/Problem'
   /aep/v1/admin/assets/{assetId}/print-jobs/{jobId}:
     get:
       tags:
@@ -2701,9 +3304,9 @@ paths:
               schema:
                 $ref: '#/components/schemas/AssetPrintJob'
         '403':
-          $ref: '#/components/responses/Problem-2'
+          $ref: '#/components/responses/Problem'
         '404':
-          $ref: '#/components/responses/Problem-2'
+          $ref: '#/components/responses/Problem'
   /aep/v1/admin/assets/{assetId}/execute:
     post:
       tags:
@@ -2729,17 +3332,17 @@ paths:
               schema:
                 $ref: '#/components/schemas/AssetExecuteResult'
         '400':
-          $ref: '#/components/responses/Problem-2'
+          $ref: '#/components/responses/Problem'
         '403':
-          $ref: '#/components/responses/Problem-2'
+          $ref: '#/components/responses/Problem'
         '404':
-          $ref: '#/components/responses/Problem-2'
+          $ref: '#/components/responses/Problem'
         '409':
-          $ref: '#/components/responses/Problem-2'
+          $ref: '#/components/responses/Problem'
         '502':
-          $ref: '#/components/responses/Problem-2'
+          $ref: '#/components/responses/Problem'
         '504':
-          $ref: '#/components/responses/Problem-2'
+          $ref: '#/components/responses/Problem'
   /aep/v1/admin/assets/{assetId}/mcp:
     parameters:
       - $ref: '#/components/parameters/AssetId'
@@ -2758,15 +3361,15 @@ paths:
         '200':
           $ref: '#/components/responses/Asset'
         '400':
-          $ref: '#/components/responses/Problem-2'
+          $ref: '#/components/responses/Problem'
         '403':
-          $ref: '#/components/responses/Problem-2'
+          $ref: '#/components/responses/Problem'
         '404':
-          $ref: '#/components/responses/Problem-2'
+          $ref: '#/components/responses/Problem'
         '409':
-          $ref: '#/components/responses/Problem-2'
+          $ref: '#/components/responses/Problem'
         '503':
-          $ref: '#/components/responses/Problem-2'
+          $ref: '#/components/responses/Problem'
   /aep/v1/admin/assets/{assetId}:
     parameters:
       - $ref: '#/components/parameters/AssetId'
@@ -2778,7 +3381,7 @@ paths:
         '200':
           $ref: '#/components/responses/Asset'
         '404':
-          $ref: '#/components/responses/Problem-2'
+          $ref: '#/components/responses/Problem'
     patch:
       tags:
         - Admin Assets
@@ -2794,9 +3397,9 @@ paths:
         '200':
           $ref: '#/components/responses/Asset'
         '400':
-          $ref: '#/components/responses/Problem-2'
+          $ref: '#/components/responses/Problem'
         '404':
-          $ref: '#/components/responses/Problem-2'
+          $ref: '#/components/responses/Problem'
     delete:
       tags:
         - Admin Assets
@@ -2816,11 +3419,11 @@ paths:
         '204':
           description: Asset removed; bindings cascade
         '403':
-          $ref: '#/components/responses/Problem-2'
+          $ref: '#/components/responses/Problem'
         '404':
-          $ref: '#/components/responses/Problem-2'
+          $ref: '#/components/responses/Problem'
         '409':
-          $ref: '#/components/responses/Problem-2'
+          $ref: '#/components/responses/Problem'
   /aep/v1/admin/assets/{assetId}/bindings:
     parameters:
       - $ref: '#/components/parameters/AssetId'
@@ -2852,11 +3455,11 @@ paths:
         '201':
           $ref: '#/components/responses/AssetBinding'
         '400':
-          $ref: '#/components/responses/Problem-2'
+          $ref: '#/components/responses/Problem'
         '404':
-          $ref: '#/components/responses/Problem-2'
+          $ref: '#/components/responses/Problem'
         '409':
-          $ref: '#/components/responses/Problem-2'
+          $ref: '#/components/responses/Problem'
   /aep/v1/admin/assets/{assetId}/bindings/{bindingId}:
     delete:
       tags:
@@ -2869,7 +3472,7 @@ paths:
         '204':
           description: Binding removed
         '404':
-          $ref: '#/components/responses/Problem-2'
+          $ref: '#/components/responses/Problem'
   /aep/v1/admin/models:
     get:
       tags:
@@ -2909,7 +3512,7 @@ paths:
         '200':
           $ref: '#/components/responses/AdminModel'
         '404':
-          $ref: '#/components/responses/Problem-2'
+          $ref: '#/components/responses/Problem'
     patch:
       tags:
         - Admin Models
@@ -2930,6 +3533,19 @@ paths:
       responses:
         '204':
           description: Model removed
+  /aep/v1/admin/models/{modelId}/probe:
+    parameters:
+      - $ref: '#/components/parameters/ModelId'
+    post:
+      tags:
+        - Admin Models
+      operationId: probeModel
+      description: Triggers an immediate upstream health and metadata probe for one model and returns the updated descriptor.
+      responses:
+        '200':
+          $ref: '#/components/responses/AdminModel'
+        '404':
+          $ref: '#/components/responses/Problem'
   /aep/v1/admin/models/{modelId}/pricing:
     parameters:
       - $ref: '#/components/parameters/ModelId'
@@ -2946,11 +3562,11 @@ paths:
               schema:
                 $ref: '#/components/schemas/ModelPricing'
         '401':
-          $ref: '#/components/responses/Problem-2'
+          $ref: '#/components/responses/Problem'
         '403':
-          $ref: '#/components/responses/Problem-2'
+          $ref: '#/components/responses/Problem'
         '404':
-          $ref: '#/components/responses/Problem-2'
+          $ref: '#/components/responses/Problem'
     put:
       tags:
         - Admin Models
@@ -2970,15 +3586,15 @@ paths:
               schema:
                 $ref: '#/components/schemas/ModelPricing'
         '400':
-          $ref: '#/components/responses/Problem-2'
+          $ref: '#/components/responses/Problem'
         '401':
-          $ref: '#/components/responses/Problem-2'
+          $ref: '#/components/responses/Problem'
         '403':
-          $ref: '#/components/responses/Problem-2'
+          $ref: '#/components/responses/Problem'
         '404':
-          $ref: '#/components/responses/Problem-2'
+          $ref: '#/components/responses/Problem'
         '409':
-          $ref: '#/components/responses/Problem-2'
+          $ref: '#/components/responses/Problem'
   /aep/v1/admin/model-assignments:
     get:
       tags:
@@ -3034,17 +3650,17 @@ paths:
               schema:
                 $ref: '#/components/schemas/GatewayModelToken'
         '400':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '401':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '403':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '404':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '422':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '503':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
   /aep/v1/admin/model-gateway/capabilities:
     get:
       tags:
@@ -3059,19 +3675,19 @@ paths:
               schema:
                 $ref: '#/components/schemas/GatewayCapabilities'
         '400':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '401':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '403':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '404':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '409':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '422':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '503':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
   /aep/v1/admin/model-gateway/metrics:
     get:
       tags:
@@ -3087,19 +3703,19 @@ paths:
               schema:
                 $ref: '#/components/schemas/GatewayMetricResult'
         '400':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '401':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '403':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '404':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '409':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '422':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '503':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
       parameters:
         - name: expectedDefinition
           in: query
@@ -3149,6 +3765,9 @@ paths:
               - downstream_success_rate
               - upstream_success_rate
               - auth_requests
+              - outlier_ejections
+              - fallback_calls
+              - model_health_unhealthy
         - name: groupBy
           in: query
           required: false
@@ -3203,19 +3822,19 @@ paths:
               schema:
                 $ref: '#/components/schemas/GatewayHealth'
         '400':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '401':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '403':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '404':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '409':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '422':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '503':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
   /aep/v1/admin/model-gateway/requests:
     get:
       tags:
@@ -3230,19 +3849,19 @@ paths:
               schema:
                 $ref: '#/components/schemas/GatewayNativeResult'
         '400':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '401':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '403':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '404':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '409':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '422':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '503':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
       parameters:
         - name: start
           in: query
@@ -3320,19 +3939,19 @@ paths:
               schema:
                 $ref: '#/components/schemas/GatewayNativeResult'
         '400':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '401':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '403':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '404':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '409':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '422':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '503':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
       parameters:
         - name: requestId
           in: path
@@ -3417,19 +4036,19 @@ paths:
               schema:
                 $ref: '#/components/schemas/GatewayLimitPage'
         '400':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '401':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '403':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '404':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '409':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '422':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '503':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
   /aep/v1/admin/model-gateway/limits/{ruleId}:
     get:
       tags:
@@ -3444,19 +4063,19 @@ paths:
               schema:
                 $ref: '#/components/schemas/GatewayLimit'
         '400':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '401':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '403':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '404':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '409':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '422':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '503':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
       parameters:
         - name: ruleId
           in: path
@@ -3478,19 +4097,19 @@ paths:
               schema:
                 $ref: '#/components/schemas/GatewayLimit'
         '400':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '401':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '403':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '404':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '409':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '422':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '503':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
       parameters:
         - name: ruleId
           in: path
@@ -3514,19 +4133,19 @@ paths:
         '204':
           description: Deleted
         '400':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '401':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '403':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '404':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '409':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '422':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '503':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
       parameters:
         - name: ruleId
           in: path
@@ -3556,19 +4175,19 @@ paths:
               schema:
                 $ref: '#/components/schemas/GatewayLimitPublication'
         '400':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '401':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '403':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '404':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '409':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '422':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '503':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
   /aep/v1/admin/model-gateway/limits/status:
     get:
       tags:
@@ -3584,19 +4203,19 @@ paths:
               schema:
                 $ref: '#/components/schemas/GatewayLimitStatus'
         '400':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '401':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '403':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '404':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '409':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '422':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '503':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
   /aep/v1/admin/model-gateway/security:
     get:
       tags:
@@ -3611,11 +4230,11 @@ paths:
               schema:
                 $ref: '#/components/schemas/GatewaySecurityPolicy'
         '401':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '403':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '503':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
     put:
       tags:
         - Admin Model Gateway
@@ -3635,17 +4254,17 @@ paths:
               schema:
                 $ref: '#/components/schemas/GatewaySecurityPolicy'
         '400':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '401':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '403':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '404':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '409':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '503':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
   /aep/v1/admin/model-gateway/security/publish:
     post:
       tags:
@@ -3660,11 +4279,11 @@ paths:
               schema:
                 $ref: '#/components/schemas/GatewaySecurityPublication'
         '401':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '403':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '503':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
   /aep/v1/admin/model-gateway/security/status:
     get:
       tags:
@@ -3679,11 +4298,11 @@ paths:
               schema:
                 $ref: '#/components/schemas/GatewaySecurityStatus'
         '401':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '403':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '503':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
   /aep/v1/admin/model-gateway/quotas/{userId}:
     get:
       tags:
@@ -3698,19 +4317,19 @@ paths:
               schema:
                 $ref: '#/components/schemas/GatewayQuota'
         '400':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '401':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '403':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '404':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '409':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '422':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '503':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
       parameters:
         - name: userId
           in: path
@@ -3733,19 +4352,19 @@ paths:
               schema:
                 $ref: '#/components/schemas/GatewayQuota'
         '400':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '401':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '403':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '404':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '409':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '422':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '503':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
       parameters:
         - name: userId
           in: path
@@ -3774,19 +4393,19 @@ paths:
               schema:
                 $ref: '#/components/schemas/GatewayQuota'
         '400':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '401':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '403':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '404':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '409':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '422':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '503':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
       parameters:
         - name: userId
           in: path
@@ -3815,19 +4434,19 @@ paths:
               schema:
                 $ref: '#/components/schemas/GatewayTestAccess'
         '400':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '401':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '403':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '404':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '409':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '422':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
         '503':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/Problem-2'
       parameters:
         - name: modelId
           in: path
@@ -3836,6 +4455,188 @@ paths:
             type: string
             minLength: 1
             maxLength: 200
+  /aep/v1/admin/model-gateway/slots:
+    get:
+      tags:
+        - Admin Model Gateway
+      operationId: listModelCapabilitySlots
+      summary: List model capability slots and alias projection
+      responses:
+        '200':
+          description: Capability slots page
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ModelCapabilitySlotList'
+        '401':
+          $ref: '#/components/responses/Problem-2'
+        '403':
+          $ref: '#/components/responses/Problem-2'
+  /aep/v1/admin/model-gateway/slots/{slotName}:
+    put:
+      tags:
+        - Admin Model Gateway
+      operationId: putModelCapabilitySlot
+      summary: Create or update a model capability slot
+      description: Changing a capability that would invalidate existing bindings returns MODEL_SLOT_IN_USE (409) with the affected references.
+      parameters:
+        - name: slotName
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 128
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        '200':
+          description: Updated capability slot
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ModelCapabilitySlot'
+        '400':
+          $ref: '#/components/responses/Problem-2'
+        '401':
+          $ref: '#/components/responses/Problem-2'
+        '403':
+          $ref: '#/components/responses/Problem-2'
+        '409':
+          $ref: '#/components/responses/Problem-2'
+        '422':
+          $ref: '#/components/responses/Problem-2'
+    delete:
+      tags:
+        - Admin Model Gateway
+      operationId: deleteModelCapabilitySlot
+      summary: Delete a model capability slot
+      description: Returns MODEL_SLOT_IN_USE (409) while the slot is referenced. The problem includes a references array with field and optional teamId for each affected binding. Migrate or clear the bindings first.
+      parameters:
+        - name: slotName
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 128
+      responses:
+        '200':
+          description: Slot deleted
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - deleted
+                properties:
+                  deleted:
+                    type: string
+        '401':
+          $ref: '#/components/responses/Problem-2'
+        '403':
+          $ref: '#/components/responses/Problem-2'
+        '404':
+          $ref: '#/components/responses/Problem-2'
+        '409':
+          $ref: '#/components/responses/Problem-2'
+  /aep/v1/admin/model-gateway/slots/{slotName}/targets/{modelId}/action:
+    post:
+      tags:
+        - Admin Model Gateway
+      operationId: performModelSlotTargetAction
+      summary: Perform a granular drain, enable, or promote action on a slot target
+      description: Draining the last enabled target returns LAST_ENABLED_TARGET (400). Promoting an embedding slot target with requireReindexOnChange returns EMBEDDING_REINDEX_REQUIRED (409) unless confirmReindex is true. Setting publish=true additionally requires data_plane.write and triggers an immediate data-plane publication.
+      parameters:
+        - name: slotName
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 128
+        - name: modelId
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 200
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SlotTargetActionRequest'
+      responses:
+        '200':
+          description: Updated capability slot and optional publication summary
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SlotTargetActionResponse'
+        '400':
+          $ref: '#/components/responses/Problem-2'
+        '401':
+          $ref: '#/components/responses/Problem-2'
+        '403':
+          $ref: '#/components/responses/Problem-2'
+        '404':
+          $ref: '#/components/responses/Problem-2'
+        '409':
+          $ref: '#/components/responses/Problem-2'
+        '503':
+          $ref: '#/components/responses/Problem-2'
+  /aep/v1/admin/model-gateway/consumer-bindings:
+    get:
+      tags:
+        - Admin Model Gateway
+      operationId: getModelConsumerBindings
+      summary: Get company brain, employee default, and team override model bindings
+      responses:
+        '200':
+          description: Consumer bindings configuration
+          content:
+            application/json:
+              schema:
+                type: object
+        '401':
+          $ref: '#/components/responses/Problem-2'
+        '403':
+          $ref: '#/components/responses/Problem-2'
+    put:
+      tags:
+        - Admin Model Gateway
+      operationId: putModelConsumerBindings
+      summary: Update company brain, knowledge, employee default, and team override model bindings
+      description: Nonempty slot references must exist in the current deployment and match the field capability. Chat pools also accept compatible catalog model IDs when no slot has the same name. Invalid references return INVALID_CONSUMER_BINDINGS (422) with a violations array containing field, optional teamId, target, reason (not_found or capability_mismatch), expectedCapabilities and optional actualCapability.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        '200':
+          description: Updated consumer bindings
+          content:
+            application/json:
+              schema:
+                type: object
+        '400':
+          $ref: '#/components/responses/Problem-2'
+        '401':
+          $ref: '#/components/responses/Problem-2'
+        '403':
+          $ref: '#/components/responses/Problem-2'
+        '409':
+          $ref: '#/components/responses/Problem-2'
+        '422':
+          $ref: '#/components/responses/Problem-2'
   /aep/v1/admin/data-plane/desired-state:
     get:
       tags:
@@ -3850,7 +4651,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/DataPlaneDesiredState'
         '503':
-          $ref: '#/components/responses/Problem-2'
+          $ref: '#/components/responses/Problem-3'
     put:
       tags:
         - Admin Data Plane
@@ -3871,11 +4672,11 @@ paths:
               schema:
                 $ref: '#/components/schemas/DataPlaneDesiredState'
         '400':
-          $ref: '#/components/responses/Problem-2'
+          $ref: '#/components/responses/Problem-3'
         '409':
-          $ref: '#/components/responses/Problem-2'
+          $ref: '#/components/responses/Problem-3'
         '503':
-          $ref: '#/components/responses/Problem-2'
+          $ref: '#/components/responses/Problem-3'
   /aep/v1/admin/data-plane/publish:
     post:
       tags:
@@ -3896,11 +4697,11 @@ paths:
               schema:
                 $ref: '#/components/schemas/DataPlaneDesiredState'
         '400':
-          $ref: '#/components/responses/Problem-2'
+          $ref: '#/components/responses/Problem-3'
         '409':
-          $ref: '#/components/responses/Problem-2'
+          $ref: '#/components/responses/Problem-3'
         '503':
-          $ref: '#/components/responses/Problem-2'
+          $ref: '#/components/responses/Problem-3'
   /aep/v1/admin/data-plane/publications:
     post:
       tags:
@@ -3947,25 +4748,25 @@ paths:
           content:
             application/problem+json:
               schema:
-                $ref: '#/components/schemas/Problem-2'
+                $ref: '#/components/schemas/Problem-3'
         '401':
-          $ref: '#/components/responses/Problem-2'
+          $ref: '#/components/responses/Problem-3'
         '403':
-          $ref: '#/components/responses/Problem-2'
+          $ref: '#/components/responses/Problem-3'
         '409':
           description: IDEMPOTENCY_KEY_CONFLICT; the key is already bound to a different normalized request.
           content:
             application/problem+json:
               schema:
-                $ref: '#/components/schemas/Problem-2'
+                $ref: '#/components/schemas/Problem-3'
         '422':
           description: INVALID_DATA_PLANE_STATE; invalid revision or catalog-derived snapshot. No operation or outbox intent is committed.
           content:
             application/problem+json:
               schema:
-                $ref: '#/components/schemas/Problem-2'
+                $ref: '#/components/schemas/Problem-3'
         '503':
-          $ref: '#/components/responses/Problem-2'
+          $ref: '#/components/responses/Problem-3'
   /aep/v1/admin/data-plane/publications/{operationId}:
     get:
       tags:
@@ -3993,13 +4794,13 @@ paths:
               schema:
                 $ref: '#/components/schemas/DataPlanePublication'
         '401':
-          $ref: '#/components/responses/Problem-2'
+          $ref: '#/components/responses/Problem-3'
         '403':
-          $ref: '#/components/responses/Problem-2'
+          $ref: '#/components/responses/Problem-3'
         '404':
-          $ref: '#/components/responses/Problem-2'
+          $ref: '#/components/responses/Problem-3'
         '503':
-          $ref: '#/components/responses/Problem-2'
+          $ref: '#/components/responses/Problem-3'
   /aep/v1/admin/data-plane/publications/{operationId}/replay:
     post:
       tags:
@@ -4048,17 +4849,17 @@ paths:
               schema:
                 $ref: '#/components/schemas/DataPlanePublication'
         '400':
-          $ref: '#/components/responses/Problem-2'
+          $ref: '#/components/responses/Problem-3'
         '401':
-          $ref: '#/components/responses/Problem-2'
+          $ref: '#/components/responses/Problem-3'
         '403':
-          $ref: '#/components/responses/Problem-2'
+          $ref: '#/components/responses/Problem-3'
         '404':
-          $ref: '#/components/responses/Problem-2'
+          $ref: '#/components/responses/Problem-3'
         '409':
-          $ref: '#/components/responses/Problem-2'
+          $ref: '#/components/responses/Problem-3'
         '503':
-          $ref: '#/components/responses/Problem-2'
+          $ref: '#/components/responses/Problem-3'
   /aep/v1/admin/data-plane/status:
     get:
       tags:
@@ -4073,7 +4874,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/DataPlaneStatus'
         '503':
-          $ref: '#/components/responses/Problem-2'
+          $ref: '#/components/responses/Problem-3'
   /aep/v1/admin/deployment/settings:
     get:
       tags:
@@ -4088,7 +4889,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/DeploymentSettings'
         '403':
-          $ref: '#/components/responses/Problem-2'
+          $ref: '#/components/responses/Problem'
     put:
       tags:
         - Admin Deployment
@@ -4108,11 +4909,235 @@ paths:
               schema:
                 $ref: '#/components/schemas/DeploymentSettings'
         '400':
-          $ref: '#/components/responses/Problem-2'
+          $ref: '#/components/responses/Problem'
         '403':
-          $ref: '#/components/responses/Problem-2'
+          $ref: '#/components/responses/Problem'
         '422':
-          $ref: '#/components/responses/Problem-2'
+          $ref: '#/components/responses/Problem'
+  /aep/v1/admin/branding:
+    get:
+      tags:
+        - Admin Deployment
+      operationId: getAdminBranding
+      description: Returns the deployment branding configuration across runtime overrides, environment defaults, effective license-clamped output, and license capability flags. Requires deployment.read.
+      responses:
+        '200':
+          description: Full administrative branding view
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminBrandingResponse'
+        '403':
+          $ref: '#/components/responses/Problem'
+    patch:
+      tags:
+        - Admin Deployment
+      operationId: updateAdminBranding
+      description: Partially updates deployment branding runtime overrides. Omitted fields remain unchanged; explicit null clears the runtime override for that field. Requires deployment.write and an active enterprise.branding license entitlement (hiding vendor attribution additionally requires enterprise.whitelabel).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminBrandingConfig'
+      responses:
+        '200':
+          description: Updated administrative branding view
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminBrandingResponse'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
+    delete:
+      tags:
+        - Admin Deployment
+      operationId: resetAdminBranding
+      description: Clears all stored runtime branding overrides (and optionally uploaded assets when includeAssets=true), restoring deployment environment defaults or built-in defaults. Requires deployment.write.
+      parameters:
+        - name: includeAssets
+          in: query
+          schema:
+            type: boolean
+            default: false
+      responses:
+        '200':
+          description: Administrative branding view after reset
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminBrandingResponse'
+        '403':
+          $ref: '#/components/responses/Problem'
+  /aep/v1/admin/branding/assets/{slot}:
+    parameters:
+      - $ref: '#/components/parameters/BrandingAssetSlot'
+    put:
+      tags:
+        - Admin Deployment
+      operationId: uploadAdminBrandingAsset
+      description: Uploads or replaces a deployment branding visual asset (SVG/PNG/WebP/ICO, max 256 KB; favicon max 64 KB). SVG content is strictly sanitized server-side. Requires deployment.write and enterprise.branding entitlement.
+      requestBody:
+        required: true
+        content:
+          image/png:
+            schema:
+              type: string
+              format: binary
+          image/webp:
+            schema:
+              type: string
+              format: binary
+          image/svg+xml:
+            schema:
+              type: string
+              format: binary
+          image/x-icon:
+            schema:
+              type: string
+              format: binary
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+                - file
+              properties:
+                file:
+                  type: string
+                  format: binary
+      responses:
+        '200':
+          description: Stored branding asset metadata
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BrandingAssetInfo'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '413':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
+    delete:
+      tags:
+        - Admin Deployment
+      operationId: deleteAdminBrandingAsset
+      description: Removes a runtime-uploaded branding asset override for the given slot, falling back to deployment environment defaults or built-in defaults. Requires deployment.write.
+      responses:
+        '200':
+          description: Administrative branding view after asset removal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminBrandingResponse'
+        '403':
+          $ref: '#/components/responses/Problem'
+  /aep/v1/admin/maintenance/overview:
+    get:
+      tags:
+        - Admin Deployment
+      operationId: getMaintenanceOverview
+      description: Returns PostgreSQL database size, top 20 table storage and dead-tuple metrics, effective deployment retention policy, and the most recent retention run. Requires deployment.read.
+      responses:
+        '200':
+          description: Maintenance overview
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MaintenanceOverview'
+        '403':
+          $ref: '#/components/responses/Problem'
+  /aep/v1/admin/maintenance/policy:
+    get:
+      tags:
+        - Admin Deployment
+      operationId: getMaintenancePolicy
+      description: Returns the effective retention policy for the deployment (database override > environment variable > built-in default). Requires deployment.read.
+      responses:
+        '200':
+          description: Effective retention policy
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RetentionPolicyEnvelope'
+        '403':
+          $ref: '#/components/responses/Problem'
+    put:
+      tags:
+        - Admin Deployment
+      operationId: updateMaintenancePolicy
+      description: Partially updates deployment retention overrides. Omitted fields remain unchanged; explicit null clears the database override back to env or default. Enforces the 30-day audit compliance floor. Requires deployment.write.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RetentionPolicyUpdate'
+      responses:
+        '200':
+          description: Updated retention policy
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RetentionPolicyEnvelope'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/Problem'
+  /aep/v1/admin/maintenance/runs:
+    get:
+      tags:
+        - Admin Deployment
+      operationId: listMaintenanceRuns
+      description: Lists recent retention cleanup runs ordered newest first. Requires deployment.read.
+      parameters:
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 200
+            default: 50
+      responses:
+        '200':
+          description: Retention cleanup run history
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RetentionRunList'
+        '403':
+          $ref: '#/components/responses/Problem'
+  /aep/v1/admin/maintenance/cleanup:
+    post:
+      tags:
+        - Admin Deployment
+      operationId: triggerMaintenanceCleanup
+      description: Runs a read-only dry-run estimate (dryRun=true) or triggers an immediate bounded retention cleanup run (dryRun=false). Returns 409 RETENTION_CLEANUP_IN_PROGRESS when another run holds the advisory lock. Requires deployment.write.
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RetentionCleanupRequest'
+      responses:
+        '200':
+          description: Dry-run estimate or completed manual retention run
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RetentionRun'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
   /aep/v1/admin/compute/tiers:
     get:
       tags:
@@ -4127,7 +5152,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ComputeTierCatalog'
         '403':
-          $ref: '#/components/responses/Problem-2'
+          $ref: '#/components/responses/Problem'
   /aep/v1/admin/compute/assignments:
     get:
       tags:
@@ -4142,7 +5167,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ComputeAssignmentList'
         '403':
-          $ref: '#/components/responses/Problem-2'
+          $ref: '#/components/responses/Problem'
   /aep/v1/admin/compute/assignments/{agentId}:
     parameters:
       - $ref: '#/components/parameters/AgentId'
@@ -4165,13 +5190,13 @@ paths:
               schema:
                 $ref: '#/components/schemas/ComputeAssignment'
         '400':
-          $ref: '#/components/responses/Problem-2'
+          $ref: '#/components/responses/Problem'
         '403':
-          $ref: '#/components/responses/Problem-2'
+          $ref: '#/components/responses/Problem'
         '404':
-          $ref: '#/components/responses/Problem-2'
+          $ref: '#/components/responses/Problem'
         '422':
-          $ref: '#/components/responses/Problem-2'
+          $ref: '#/components/responses/Problem'
   /.well-known/openid-configuration:
     get:
       tags:
@@ -4191,7 +5216,7 @@ paths:
           content:
             application/problem+json:
               schema:
-                $ref: '#/components/schemas/Problem-2'
+                $ref: '#/components/schemas/Problem'
 components:
   securitySchemes:
     bearerAuth:
@@ -4591,6 +5616,8 @@ components:
           enum:
             - openai-compatible
             - anthropic
+            - openai-realtime
+            - system-one
         baseUrl:
           type: string
           format: uri
@@ -4993,6 +6020,245 @@ components:
                 const: Ed25519
               x:
                 type: string
+    BrandingTier:
+      type: string
+      enum:
+        - standard
+        - co_brand
+        - white_label
+    BrandingLocalizedText:
+      type: object
+      additionalProperties: false
+      properties:
+        zh:
+          type:
+            - string
+            - 'null'
+          maxLength: 120
+        en:
+          type:
+            - string
+            - 'null'
+          maxLength: 120
+    BrandingAssetSlot:
+      type: string
+      enum:
+        - mark-light
+        - mark-dark
+        - wordmark-light
+        - wordmark-dark
+        - favicon
+    BrandingAssetInfo:
+      type: object
+      required:
+        - slot
+        - url
+        - mimeType
+        - sha256
+        - sizeBytes
+        - source
+      properties:
+        slot:
+          $ref: '#/components/schemas/BrandingAssetSlot'
+        url:
+          type: string
+        mimeType:
+          type: string
+        sha256:
+          type: string
+          pattern: ^[0-9a-f]{64}$
+        sizeBytes:
+          type: integer
+          minimum: 1
+          maximum: 262144
+        source:
+          type: string
+          enum:
+            - override
+            - env
+            - default
+    BrandingAssetsMap:
+      type: object
+      required:
+        - markLight
+        - markDark
+        - wordmarkLight
+        - wordmarkDark
+        - favicon
+      properties:
+        markLight:
+          oneOf:
+            - $ref: '#/components/schemas/BrandingAssetInfo'
+            - type: 'null'
+        markDark:
+          oneOf:
+            - $ref: '#/components/schemas/BrandingAssetInfo'
+            - type: 'null'
+        wordmarkLight:
+          oneOf:
+            - $ref: '#/components/schemas/BrandingAssetInfo'
+            - type: 'null'
+        wordmarkDark:
+          oneOf:
+            - $ref: '#/components/schemas/BrandingAssetInfo'
+            - type: 'null'
+        favicon:
+          oneOf:
+            - $ref: '#/components/schemas/BrandingAssetInfo'
+            - type: 'null'
+    BrandingVendorAttribution:
+      type: object
+      required:
+        - visible
+        - lockedByLicense
+        - text
+      properties:
+        visible:
+          type: boolean
+        lockedByLicense:
+          type: boolean
+        text:
+          type: string
+    BrandingExtensions:
+      description: Reserved forward-compatible extension slots (e.g. future mobile OEM packaging).
+      type: object
+      properties:
+        mobile:
+          type:
+            - object
+            - 'null'
+          additionalProperties: true
+    EffectiveBranding:
+      description: License-clamped, publicly readable branding view consumed by login pages, BFF HTML injectors, and portal surfaces.
+      type: object
+      required:
+        - revision
+        - tier
+        - companyName
+        - productName
+        - productShortName
+        - productSubtitle
+        - adminConsoleName
+        - loginTitle
+        - loginSubtitle
+        - ssoButtonLabel
+        - copyrightText
+        - supportUrl
+        - assets
+        - vendorAttribution
+        - extensions
+      properties:
+        revision:
+          type: string
+        tier:
+          $ref: '#/components/schemas/BrandingTier'
+        companyName:
+          type:
+            - string
+            - 'null'
+        productName:
+          $ref: '#/components/schemas/BrandingLocalizedText'
+        productShortName:
+          $ref: '#/components/schemas/BrandingLocalizedText'
+        productSubtitle:
+          $ref: '#/components/schemas/BrandingLocalizedText'
+        adminConsoleName:
+          $ref: '#/components/schemas/BrandingLocalizedText'
+        loginTitle:
+          $ref: '#/components/schemas/BrandingLocalizedText'
+        loginSubtitle:
+          $ref: '#/components/schemas/BrandingLocalizedText'
+        ssoButtonLabel:
+          $ref: '#/components/schemas/BrandingLocalizedText'
+        copyrightText:
+          type:
+            - string
+            - 'null'
+        supportUrl:
+          type:
+            - string
+            - 'null'
+        assets:
+          $ref: '#/components/schemas/BrandingAssetsMap'
+        vendorAttribution:
+          $ref: '#/components/schemas/BrandingVendorAttribution'
+        extensions:
+          $ref: '#/components/schemas/BrandingExtensions'
+    CredentialReference:
+      type: object
+      required:
+        - id
+        - name
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+    GatewaySecurityReference:
+      type: object
+      required:
+        - name
+      properties:
+        name:
+          type: string
+    CredentialReferences:
+      type: object
+      required:
+        - models
+        - clientModels
+        - fallbackModels
+        - connectors
+        - gatewaySecurity
+      properties:
+        models:
+          type: array
+          items:
+            $ref: '#/components/schemas/CredentialReference'
+        clientModels:
+          type: array
+          items:
+            $ref: '#/components/schemas/CredentialReference'
+        fallbackModels:
+          type: array
+          items:
+            $ref: '#/components/schemas/CredentialReference'
+        connectors:
+          type: array
+          items:
+            $ref: '#/components/schemas/CredentialReference'
+        gatewaySecurity:
+          type: array
+          items:
+            $ref: '#/components/schemas/GatewaySecurityReference'
+    Problem:
+      type: object
+      required:
+        - type
+        - title
+        - status
+        - code
+      properties:
+        type:
+          type: string
+          format: uri
+        title:
+          type: string
+        status:
+          type: integer
+          minimum: 400
+          maximum: 599
+        detail:
+          type: string
+        code:
+          type: string
+        requestId:
+          type: string
+        referenceCount:
+          type: integer
+          minimum: 0
+          description: Present on CREDENTIAL_IN_USE conflicts; number of active references blocking deletion.
+        references:
+          $ref: '#/components/schemas/CredentialReferences'
     Deployment:
       type: object
       required:
@@ -5023,11 +6289,22 @@ components:
             - 'null'
           enum:
             - oidc
+            - oauth2
             - saml
             - custom
             - null
         displayName:
           type: string
+        icon:
+          type: string
+        buttonText:
+          type: string
+        sortOrder:
+          type: integer
+        visibleScopes:
+          type: array
+          items:
+            type: string
     AuthenticationMethods:
       type: object
       description: Authentication methods enabled for the deployment. The built-in password method has the stable ID zhiyuan-password. Federated methods are optional and MUST NOT be returned unless a production identity adapter is configured.
@@ -5050,7 +6327,7 @@ components:
           minItems: 1
           items:
             $ref: '#/components/schemas/AuthenticationMethod'
-    Problem:
+    Problem-2:
       type: object
       required:
         - type
@@ -5230,6 +6507,69 @@ components:
           minLength: 43
           maxLength: 128
           writeOnly: true
+    OIDCSSOLoginChallengeResponse:
+      type: object
+      required:
+        - skip
+      properties:
+        skip:
+          type: boolean
+        challenge:
+          type: string
+        redirectTo:
+          type: string
+          format: uri
+        deploymentId:
+          type: string
+        requestedScope:
+          type: array
+          items:
+            type: string
+        client:
+          type: object
+          properties:
+            clientId:
+              type: string
+            clientName:
+              type: string
+    OIDCSSOLoginCompleteRequest:
+      type: object
+      required:
+        - loginChallenge
+      additionalProperties: false
+      properties:
+        loginChallenge:
+          type: string
+          minLength: 1
+        remember:
+          type: boolean
+          default: true
+    OIDCSSORedirectResponse:
+      type: object
+      required:
+        - redirectTo
+      properties:
+        redirectTo:
+          type: string
+          format: uri
+    OIDCSSOConsentCompleteRequest:
+      type: object
+      required:
+        - consentChallenge
+      additionalProperties: false
+      properties:
+        consentChallenge:
+          type: string
+          minLength: 1
+    OIDCSSOLogoutCompleteRequest:
+      type: object
+      required:
+        - logoutChallenge
+      additionalProperties: false
+      properties:
+        logoutChallenge:
+          type: string
+          minLength: 1
     RefreshRequest:
       type: object
       required:
@@ -5410,29 +6750,6 @@ components:
           format: date-time
         passwordChangeRequired:
           type: boolean
-    Problem-2:
-      type: object
-      required:
-        - type
-        - title
-        - status
-        - code
-      properties:
-        type:
-          type: string
-          format: uri
-        title:
-          type: string
-        status:
-          type: integer
-          minimum: 400
-          maximum: 599
-        detail:
-          type: string
-        code:
-          type: string
-        requestId:
-          type: string
     LicenseLimits:
       type: object
       required:
@@ -5450,11 +6767,18 @@ components:
             - integer
             - 'null'
           minimum: 0
+          description: AEP login sessions per deployment.
         maxDigitalEmployees:
           type:
             - integer
             - 'null'
           minimum: 0
+        maxConcurrentExecutions:
+          type:
+            - integer
+            - 'null'
+          minimum: 0
+          description: Explicit Portal execution cap. Zero means unlimited. If absent or null, Portal retains the legacy session cap.
     LicenseUsage:
       type: object
       required:
@@ -5468,9 +6792,14 @@ components:
         activeSessions:
           type: integer
           minimum: 0
+          description: Non-revoked AEP login sessions with a valid refresh token.
         activeDigitalEmployees:
           type: integer
           minimum: 0
+        activeUsers:
+          type: integer
+          minimum: 0
+          description: Distinct active human users with at least one active AEP login session.
     UserEntitlements:
       type: object
       required:
@@ -5509,6 +6838,10 @@ components:
             - string
             - 'null'
         customerId:
+          type:
+            - string
+            - 'null'
+        customerName:
           type:
             - string
             - 'null'
@@ -5611,6 +6944,29 @@ components:
           type: integer
           minimum: 5
           maximum: 3600
+    Problem-3:
+      type: object
+      required:
+        - type
+        - title
+        - status
+        - code
+      properties:
+        type:
+          type: string
+          format: uri
+        title:
+          type: string
+        status:
+          type: integer
+          minimum: 400
+          maximum: 599
+        detail:
+          type: string
+        code:
+          type: string
+        requestId:
+          type: string
     ControlEventType:
       type: string
       enum:
@@ -6212,6 +7568,12 @@ components:
         updatedAt:
           type: string
           format: date-time
+        referenceCount:
+          type: integer
+          minimum: 0
+          description: Number of active references blocking deletion. Present on admin list and detail responses.
+        references:
+          $ref: '#/components/schemas/CredentialReferences'
     CredentialList:
       type: object
       required:
@@ -6266,12 +7628,13 @@ components:
         - enterprise_open_source
         - local
     ModelProtocol:
-      description: Wire protocol the model gateway serves for this model. openai-compatible routes render through the ai-proxy WasmPlugin; anthropic routes render as a self-contained EnvoyFilter passthrough under a per-model path prefix; openai-realtime routes render as a WebSocket-capable EnvoyFilter passthrough under a per-model path prefix and are addressed at <gateway>/<model-slug>/v1/realtime?model=<modelId>. A model that also declares the rerank capability is addressed at <gateway>/v1/rerank and is served by the openai-compatible route with an ai-proxy capability mapping; its request body's model is forwarded unchanged. The path slug lowercases the model ID, replaces each non [a-z0-9-] character with a dash, trims surrounding dashes, truncates to 40 characters and trims again; an empty slug becomes model. The query retains the exact URL-encoded model ID.
+      description: Wire protocol the model gateway serves for this model. openai-compatible routes render through the ai-proxy WasmPlugin; anthropic routes render as a self-contained EnvoyFilter passthrough under a per-model path prefix; openai-realtime routes render as a WebSocket-capable EnvoyFilter passthrough under a per-model path prefix and are addressed at <gateway>/<model-slug>/v1/realtime?model=<modelId>; system-one routes render as an HTTP EnvoyFilter passthrough for discriminative decision endpoints at <gateway>/<model-slug>/v1/systemone. A model that also declares the rerank capability is addressed at <gateway>/v1/rerank and is served by the openai-compatible route with an ai-proxy capability mapping; its request body's model is forwarded unchanged. The path slug lowercases the model ID, replaces each non [a-z0-9-] character with a dash, trims surrounding dashes, truncates to 40 characters and trims again; an empty slug becomes model. The query retains the exact URL-encoded model ID.
       type: string
       enum:
         - openai-compatible
         - anthropic
         - openai-realtime
+        - system-one
     ModelReasoningCompatibility:
       description: Wire-level reasoning behavior a client must preserve through an OpenAI-compatible endpoint.
       type: object
@@ -6362,6 +7725,41 @@ components:
         contextWindow:
           type: integer
           minimum: 1
+          description: Administrator-configured context window override.
+        maxTokens:
+          type: integer
+          minimum: 1
+          description: Administrator-configured maximum output tokens override.
+        observedContextWindow:
+          type: integer
+          minimum: 1
+          readOnly: true
+          description: Upstream context window observed by active probing.
+        observedMaxTokens:
+          type: integer
+          minimum: 1
+          readOnly: true
+          description: Upstream maximum output tokens observed by active probing.
+        observedCapabilities:
+          type: array
+          items:
+            type: string
+          readOnly: true
+          description: Capabilities observed directly from the upstream endpoint (e.g., /v1/models or /props).
+        effectiveContextWindow:
+          type: integer
+          minimum: 1
+          readOnly: true
+          description: Effective context window (min of configured and observed when both exist, otherwise whichever is known).
+        effectiveMaxTokens:
+          type: integer
+          minimum: 1
+          readOnly: true
+          description: Effective maximum output tokens (min of configured and observed when both exist, otherwise whichever is known).
+        contextWindowConflict:
+          type: boolean
+          readOnly: true
+          description: True when configured contextWindow exceeds observedContextWindow.
         isDefault:
           type: boolean
         enabled:
@@ -7107,6 +8505,23 @@ components:
           type: string
         enabled:
           type: boolean
+        adapter:
+          type: string
+        icon:
+          type: string
+        buttonText:
+          type: string
+        sortOrder:
+          type: integer
+        visibleScopes:
+          type: array
+          items:
+            type: string
+        accountLinkingPolicy:
+          type: string
+        settings:
+          type: object
+          additionalProperties: true
     IdentitySourcePage:
       type: object
       required:
@@ -7166,6 +8581,13 @@ components:
           type: string
           minLength: 1
           writeOnly: true
+        secrets:
+          type: object
+          additionalProperties:
+            type: string
+            minLength: 1
+          writeOnly: true
+          description: Generic secret key-value map for declarative or custom plugins.
     SyncIdentitySourceRequest:
       type: object
       additionalProperties: false
@@ -7280,6 +8702,26 @@ components:
           type: string
         localSubjectId:
           type: string
+    CreateIdentityMappingRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - externalSubjectType
+        - externalId
+        - localSubjectId
+      properties:
+        externalSubjectType:
+          type: string
+          enum:
+            - user
+        externalId:
+          type: string
+          minLength: 1
+          maxLength: 512
+        localSubjectId:
+          type: string
+          minLength: 1
+          maxLength: 512
     DataScopeRuleKind:
       type: string
       enum:
@@ -8025,6 +9467,11 @@ components:
           type: string
         customerId:
           type: string
+        customerName:
+          type:
+            - string
+            - 'null'
+          description: Vendor-signed display name of the licensed customer organization, when present.
         deploymentId:
           type: string
         digest:
@@ -8059,6 +9506,11 @@ components:
         activeUsers:
           type: integer
           minimum: 0
+          description: Distinct users with a non-revoked activation for this license.
+        limits:
+          anyOf:
+            - $ref: '#/components/schemas/LicenseLimits'
+            - type: 'null'
         revokedAt:
           type:
             - string
@@ -8098,6 +9550,31 @@ components:
               oneOf:
                 - $ref: '#/components/schemas/License'
                 - type: 'null'
+    LicenseClaimLimits:
+      type: object
+      properties:
+        maxSeats:
+          type:
+            - integer
+            - 'null'
+          minimum: 1
+        maxConcurrentSessions:
+          type:
+            - integer
+            - 'null'
+          minimum: 1
+          description: AEP login sessions per deployment.
+        maxDigitalEmployees:
+          type:
+            - integer
+            - 'null'
+          minimum: 1
+        maxConcurrentExecutions:
+          type:
+            - integer
+            - 'null'
+          minimum: 0
+          description: Portal execution slots. Zero means unlimited. If absent or null, Portal retains the legacy session cap.
     LicenseClaims:
       type: object
       additionalProperties: false
@@ -8119,6 +9596,10 @@ components:
           type: string
           minLength: 1
           maxLength: 256
+        customerName:
+          type: string
+          minLength: 1
+          maxLength: 128
         deploymentId:
           type: string
           minLength: 1
@@ -8154,6 +9635,8 @@ components:
           items:
             type: string
             minLength: 1
+        limits:
+          $ref: '#/components/schemas/LicenseClaimLimits'
     LicenseImportRequest:
       type: object
       additionalProperties: false
@@ -9207,6 +10690,9 @@ components:
         contextWindow:
           type: integer
           minimum: 1
+        maxTokens:
+          type: integer
+          minimum: 1
         isDefault:
           type: boolean
         enabled:
@@ -9286,8 +10772,17 @@ components:
             - $ref: '#/components/schemas/ModelReasoningCompatibility'
             - type: 'null'
         contextWindow:
-          type: integer
+          type:
+            - integer
+            - 'null'
           minimum: 1
+          description: Positive integer override, or null to clear the manual override and follow upstream observed metadata.
+        maxTokens:
+          type:
+            - integer
+            - 'null'
+          minimum: 1
+          description: Positive integer override for max output tokens, or null to clear the manual override.
         isDefault:
           type: boolean
         enabled:
@@ -9571,6 +11066,9 @@ components:
         - envoy_downstream_non_5xx_ratio
         - envoy_upstream_non_5xx_ratio
         - authorizer_http_requests
+        - envoy_outlier_ejections
+        - envoy_fallback_calls
+        - aep_model_health_unhealthy
     GatewayMetricDefinition:
       type: object
       required:
@@ -9595,6 +11093,8 @@ components:
             - requests_per_second
             - ratio
             - currency
+            - ejections
+            - models
         aggregation:
           type: string
           enum:
@@ -9609,6 +11109,7 @@ components:
             - estimated_cost
             - instantaneous_rate
             - non_5xx_ratio
+            - gauge
         windowSeconds:
           type: integer
           minimum: 1
@@ -9878,6 +11379,139 @@ components:
             - 'null'
         runtimeVerified:
           type: boolean
+    SlotTargetHealth:
+      description: Latest active probe health status for a concrete model target referenced by a capability slot.
+      type: object
+      required:
+        - healthStatus
+        - enabled
+      properties:
+        healthStatus:
+          type: string
+        healthCheckedAt:
+          type: string
+          format: date-time
+        healthSince:
+          type: string
+          format: date-time
+        healthDetail:
+          type: string
+        enabled:
+          type: boolean
+    SlotPublicationSummary:
+      description: Summary of a data-plane publication triggered immediately after a slot write or target action.
+      type: object
+      required:
+        - operationId
+        - status
+        - targetRevision
+      properties:
+        operationId:
+          type: string
+        status:
+          type: string
+        targetRevision:
+          type: string
+    ModelCapabilitySlot:
+      description: Logical model capability slot with routing policy and aggregated target metadata.
+      type: object
+      required:
+        - name
+        - capability
+        - routing
+        - commonCapabilities
+        - warnings
+      properties:
+        name:
+          type: string
+        displayName:
+          type: string
+        capability:
+          type: string
+        consumerScope:
+          type: array
+          items:
+            type: string
+        routing:
+          type: object
+          additionalProperties: true
+        immutableConstraints:
+          type: object
+          additionalProperties: true
+        version:
+          type: integer
+          format: int64
+        effectiveContextWindow:
+          type: integer
+          minimum: 1
+          readOnly: true
+          description: Minimum effective context window across all enabled target models in this slot.
+        commonCapabilities:
+          type: array
+          items:
+            type: string
+          readOnly: true
+          description: Intersection of capabilities supported by all enabled target models in this slot.
+        warnings:
+          type: array
+          items:
+            type: string
+          readOnly: true
+          description: Operational warnings (missing slot capability, large window disparity, contextWindowConflict, mixed protocols, missing or disabled targets).
+        targetHealth:
+          type: object
+          readOnly: true
+          description: Per-target model active health status snapshot keyed by modelId.
+          additionalProperties:
+            $ref: '#/components/schemas/SlotTargetHealth'
+        updatedAt:
+          type: string
+          format: date-time
+        publication:
+          $ref: '#/components/schemas/SlotPublicationSummary'
+    ModelCapabilitySlotList:
+      type: object
+      required:
+        - slots
+        - aliasProjection
+      properties:
+        slots:
+          type: array
+          items:
+            $ref: '#/components/schemas/ModelCapabilitySlot'
+        aliasProjection:
+          type: object
+          additionalProperties:
+            type: string
+    SlotTargetActionRequest:
+      description: Granular one-click operational action on a single target model within a capability slot.
+      type: object
+      required:
+        - action
+      additionalProperties: false
+      properties:
+        action:
+          type: string
+          enum:
+            - drain
+            - enable
+            - promote
+        expectedVersion:
+          type: integer
+          format: int64
+        publish:
+          type: boolean
+        confirmReindex:
+          type: boolean
+    SlotTargetActionResponse:
+      type: object
+      required:
+        - slot
+      properties:
+        slot:
+          $ref: '#/components/schemas/ModelCapabilitySlot'
+        publication:
+          $ref: '#/components/schemas/SlotPublicationSummary'
     DeploymentSettingValue:
       description: One deployment-level runtime setting with its override and resolution state.
       type: object
@@ -10023,6 +11657,385 @@ components:
             - 'null'
           minimum: 1
           maximum: 10000
+    BrandingLicenseCapability:
+      type: object
+      required:
+        - tier
+        - enforced
+        - status
+        - canCustomizeBranding
+        - canHideVendorAttribution
+        - licensedCustomerName
+      properties:
+        tier:
+          $ref: '#/components/schemas/BrandingTier'
+        enforced:
+          type: boolean
+        status:
+          type: string
+          enum:
+            - unlicensed
+            - enterprise-active
+            - enterprise-grace
+            - enterprise-expired
+        canCustomizeBranding:
+          type: boolean
+        canHideVendorAttribution:
+          type: boolean
+        licensedCustomerName:
+          type:
+            - string
+            - 'null'
+    AdminBrandingConfig:
+      description: Stored branding text and attribution fields for one configuration layer (runtime override or deployment env defaults).
+      type: object
+      additionalProperties: false
+      properties:
+        companyName:
+          type:
+            - string
+            - 'null'
+          maxLength: 128
+        productName:
+          oneOf:
+            - $ref: '#/components/schemas/BrandingLocalizedText'
+            - type: 'null'
+        productShortName:
+          oneOf:
+            - $ref: '#/components/schemas/BrandingLocalizedText'
+            - type: 'null'
+        productSubtitle:
+          oneOf:
+            - $ref: '#/components/schemas/BrandingLocalizedText'
+            - type: 'null'
+        adminConsoleName:
+          oneOf:
+            - $ref: '#/components/schemas/BrandingLocalizedText'
+            - type: 'null'
+        loginTitle:
+          oneOf:
+            - $ref: '#/components/schemas/BrandingLocalizedText'
+            - type: 'null'
+        loginSubtitle:
+          oneOf:
+            - $ref: '#/components/schemas/BrandingLocalizedText'
+            - type: 'null'
+        ssoButtonLabel:
+          oneOf:
+            - $ref: '#/components/schemas/BrandingLocalizedText'
+            - type: 'null'
+        copyrightText:
+          type:
+            - string
+            - 'null'
+          maxLength: 200
+        supportUrl:
+          type:
+            - string
+            - 'null'
+          maxLength: 2048
+        hideVendorAttribution:
+          type:
+            - boolean
+            - 'null'
+    AdminBrandingResponse:
+      type: object
+      required:
+        - capability
+        - override
+        - envDefaults
+        - effective
+        - updatedAt
+      properties:
+        capability:
+          $ref: '#/components/schemas/BrandingLicenseCapability'
+        override:
+          $ref: '#/components/schemas/AdminBrandingConfig'
+        envDefaults:
+          $ref: '#/components/schemas/AdminBrandingConfig'
+        effective:
+          $ref: '#/components/schemas/EffectiveBranding'
+        updatedAt:
+          type:
+            - string
+            - 'null'
+          format: date-time
+    DatabaseTableStat:
+      type: object
+      additionalProperties: false
+      required:
+        - name
+        - totalBytes
+        - tableBytes
+        - indexBytes
+        - liveTuples
+        - deadTuples
+        - deadRatio
+      properties:
+        name:
+          type: string
+        totalBytes:
+          type: integer
+          format: int64
+          minimum: 0
+        tableBytes:
+          type: integer
+          format: int64
+          minimum: 0
+        indexBytes:
+          type: integer
+          format: int64
+          minimum: 0
+        liveTuples:
+          type: integer
+          format: int64
+          minimum: 0
+        deadTuples:
+          type: integer
+          format: int64
+          minimum: 0
+        deadRatio:
+          type: number
+          minimum: 0
+          maximum: 1
+    DatabaseOverview:
+      type: object
+      additionalProperties: false
+      required:
+        - name
+        - sizeBytes
+        - tables
+      properties:
+        name:
+          type: string
+        sizeBytes:
+          type: integer
+          format: int64
+          minimum: 0
+        tables:
+          type: array
+          items:
+            $ref: '#/components/schemas/DatabaseTableStat'
+    RetentionBoolSetting:
+      type: object
+      additionalProperties: false
+      required:
+        - override
+        - effectiveValue
+        - source
+      properties:
+        override:
+          type:
+            - boolean
+            - 'null'
+        effectiveValue:
+          type: boolean
+        source:
+          type: string
+          enum:
+            - override
+            - env
+            - default
+    RetentionDaysSetting:
+      type: object
+      additionalProperties: false
+      required:
+        - override
+        - effectiveValue
+        - source
+        - minDays
+        - maxDays
+      properties:
+        override:
+          type:
+            - integer
+            - 'null'
+        effectiveValue:
+          type: integer
+          minimum: 0
+        source:
+          type: string
+          enum:
+            - override
+            - env
+            - default
+        minDays:
+          type: integer
+          minimum: 1
+        maxDays:
+          type: integer
+          minimum: 1
+    RetentionPolicy:
+      type: object
+      additionalProperties: false
+      required:
+        - enabled
+        - auditRetentionDays
+        - telemetryRetentionDays
+        - operationalRetentionDays
+        - connectorOperationalRetentionDays
+        - cleanupIntervalSeconds
+        - batchSize
+        - updatedBy
+        - updatedAt
+      properties:
+        enabled:
+          $ref: '#/components/schemas/RetentionBoolSetting'
+        auditRetentionDays:
+          $ref: '#/components/schemas/RetentionDaysSetting'
+        telemetryRetentionDays:
+          $ref: '#/components/schemas/RetentionDaysSetting'
+        operationalRetentionDays:
+          $ref: '#/components/schemas/RetentionDaysSetting'
+        connectorOperationalRetentionDays:
+          $ref: '#/components/schemas/RetentionDaysSetting'
+        cleanupIntervalSeconds:
+          type: integer
+          minimum: 0
+        batchSize:
+          type: integer
+          minimum: 1
+        updatedBy:
+          type:
+            - string
+            - 'null'
+        updatedAt:
+          type:
+            - string
+            - 'null'
+          format: date-time
+    RetentionRun:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - source
+        - trigger
+        - triggeredBy
+        - status
+        - startedAt
+        - finishedAt
+        - durationMs
+        - totalDeleted
+        - details
+        - errorMessage
+      properties:
+        id:
+          type: string
+        source:
+          type: string
+          enum:
+            - aep
+        trigger:
+          type: string
+          enum:
+            - scheduled
+            - manual
+            - dry_run
+        triggeredBy:
+          type: string
+        status:
+          type: string
+          enum:
+            - succeeded
+            - failed
+            - skipped
+        startedAt:
+          type: string
+          format: date-time
+        finishedAt:
+          type:
+            - string
+            - 'null'
+          format: date-time
+        durationMs:
+          type: integer
+          format: int64
+          minimum: 0
+        totalDeleted:
+          type: integer
+          format: int64
+          minimum: 0
+        details:
+          type: object
+          additionalProperties:
+            type: integer
+            format: int64
+        errorMessage:
+          type: string
+    MaintenanceOverview:
+      type: object
+      additionalProperties: false
+      required:
+        - database
+        - policy
+        - lastRun
+      properties:
+        database:
+          $ref: '#/components/schemas/DatabaseOverview'
+        policy:
+          $ref: '#/components/schemas/RetentionPolicy'
+        lastRun:
+          oneOf:
+            - $ref: '#/components/schemas/RetentionRun'
+            - type: 'null'
+    RetentionPolicyEnvelope:
+      type: object
+      additionalProperties: false
+      required:
+        - policy
+      properties:
+        policy:
+          $ref: '#/components/schemas/RetentionPolicy'
+    RetentionPolicyUpdate:
+      type: object
+      additionalProperties: false
+      properties:
+        enabled:
+          type:
+            - boolean
+            - 'null'
+        auditRetentionDays:
+          type:
+            - integer
+            - 'null'
+          minimum: 30
+          maximum: 3650
+        telemetryRetentionDays:
+          type:
+            - integer
+            - 'null'
+          minimum: 7
+          maximum: 365
+        operationalRetentionDays:
+          type:
+            - integer
+            - 'null'
+          minimum: 3
+          maximum: 90
+        connectorOperationalRetentionDays:
+          type:
+            - integer
+            - 'null'
+          minimum: 3
+          maximum: 90
+    RetentionRunList:
+      type: object
+      additionalProperties: false
+      required:
+        - runs
+      properties:
+        runs:
+          type: array
+          items:
+            $ref: '#/components/schemas/RetentionRun'
+    RetentionCleanupRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        dryRun:
+          type: boolean
+          default: false
     ComputeTier:
       description: One deployment-owned compute tier for digital-employee runtime instances.
       type: object
@@ -10132,110 +12145,13 @@ components:
             - 'null'
           minLength: 1
           maxLength: 200
-  responses:
-    Problem:
-      description: AEP Problem Details
-      content:
-        application/problem+json:
-          schema:
-            $ref: '#/components/schemas/Problem'
-    TokenResponse:
-      description: AEP session tokens. The model token is issued at login or refresh and is validated locally by the Model Gateway without a per-request authorization call to the Control Service.
-      content:
-        application/json:
-          schema:
-            $ref: '#/components/schemas/TokenResponse'
-    Problem-2:
-      description: AEP Problem Details
-      content:
-        application/problem+json:
-          schema:
-            $ref: '#/components/schemas/Problem-2'
-    AdminSkill:
-      description: Skill resource
-      content:
-        application/json:
-          schema:
-            $ref: '#/components/schemas/AdminSkill'
-    AssignmentList:
-      description: Assignment list
-      content:
-        application/json:
-          schema:
-            $ref: '#/components/schemas/AssignmentList'
-    Assignment:
-      description: Assignment resource
-      content:
-        application/json:
-          schema:
-            $ref: '#/components/schemas/Assignment'
-    LicenseList:
-      description: Registered deployment licenses
-      content:
-        application/json:
-          schema:
-            $ref: '#/components/schemas/LicensePage'
-    License:
-      description: Registered deployment license metadata
-      content:
-        application/json:
-          schema:
-            $ref: '#/components/schemas/License'
-    LicenseRevocation:
-      description: License revocation result
-      content:
-        application/json:
-          schema:
-            $ref: '#/components/schemas/LicenseRevocation'
-    CredentialMetadata:
-      description: Masked credential metadata
-      content:
-        application/json:
-          schema:
-            $ref: '#/components/schemas/CredentialMetadata'
-    CredentialAssignmentList:
-      description: Credential assignment list
-      content:
-        application/json:
-          schema:
-            $ref: '#/components/schemas/CredentialAssignmentList'
-    CredentialAssignment:
-      description: Credential assignment resource
-      content:
-        application/json:
-          schema:
-            $ref: '#/components/schemas/CredentialAssignment'
-    Asset:
-      description: Asset catalog record with effective capabilities
-      content:
-        application/json:
-          schema:
-            $ref: '#/components/schemas/Asset'
-    AssetBinding:
-      description: Asset usage binding
-      content:
-        application/json:
-          schema:
-            $ref: '#/components/schemas/AssetBinding'
-    AdminModel:
-      description: Model descriptor
-      content:
-        application/json:
-          schema:
-            $ref: '#/components/schemas/AdminModel'
-    ModelAssignmentList:
-      description: Model assignment list
-      content:
-        application/json:
-          schema:
-            $ref: '#/components/schemas/ModelAssignmentList'
-    ModelAssignment:
-      description: Model assignment resource
-      content:
-        application/json:
-          schema:
-            $ref: '#/components/schemas/ModelAssignment'
   parameters:
+    BrandingAssetSlot:
+      name: slot
+      in: path
+      required: true
+      schema:
+        $ref: '#/components/schemas/BrandingAssetSlot'
     AepProtocolVersion:
       name: X-AEP-Protocol-Version
       in: header
@@ -10383,3 +12299,112 @@ components:
       required: true
       schema:
         type: string
+  responses:
+    Problem:
+      description: AEP Problem Details
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Problem-2:
+      description: AEP Problem Details
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem-2'
+    TokenResponse:
+      description: AEP session tokens. The model token is issued at login or refresh and is validated locally by the Model Gateway without a per-request authorization call to the Control Service.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/TokenResponse'
+    Problem-3:
+      description: AEP Problem Details
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem-3'
+    AdminSkill:
+      description: Skill resource
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/AdminSkill'
+    AssignmentList:
+      description: Assignment list
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/AssignmentList'
+    Assignment:
+      description: Assignment resource
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Assignment'
+    LicenseList:
+      description: Registered deployment licenses
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/LicensePage'
+    License:
+      description: Registered deployment license metadata
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/License'
+    LicenseRevocation:
+      description: License revocation result
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/LicenseRevocation'
+    CredentialMetadata:
+      description: Masked credential metadata
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/CredentialMetadata'
+    CredentialAssignmentList:
+      description: Credential assignment list
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/CredentialAssignmentList'
+    CredentialAssignment:
+      description: Credential assignment resource
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/CredentialAssignment'
+    Asset:
+      description: Asset catalog record with effective capabilities
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Asset'
+    AssetBinding:
+      description: Asset usage binding
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/AssetBinding'
+    AdminModel:
+      description: Model descriptor
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/AdminModel'
+    ModelAssignmentList:
+      description: Model assignment list
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ModelAssignmentList'
+    ModelAssignment:
+      description: Model assignment resource
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ModelAssignment'
